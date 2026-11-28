@@ -3,7 +3,7 @@
 Pulls schools, kindergartens/childcare, hospitals, clinics, care homes and playgrounds (and
 optionally residential buildings) from OpenStreetMap via the Overpass API (the same source the
 building file uses), merges them with the sites in the building file and drops duplicates
-(< dedupe_distance_m and same category). Output follows contracts/sensitive_sites.schema.json.
+(< dedupe_distance_m and same category). Output: GeoJSON points with site, name, osm_id, osm_tag, source, lon, lat.
 Run via setup(sensitive=True).
 """
 

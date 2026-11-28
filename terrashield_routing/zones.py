@@ -27,6 +27,7 @@ from shapely.prepared import prep
 from . import geo
 from .config import Config, get_config
 from .messages import Warning, warn
+from .wind_cells import is_wind_cells, wind_cells_to_zones
 
 LEVELS = ("red", "orange", "yellow")
 LEVEL_RANK = {"none": 0, "yellow": 1, "orange": 2, "red": 3}
@@ -157,6 +158,8 @@ def normalize(fc: dict, at: datetime | None = None, cfg: Config | None = None) -
 
     if not isinstance(fc, dict) or fc.get("type") != "FeatureCollection":
         return ZoneSet.unavailable("zone data is not a GeoJSON FeatureCollection", cfg, at)
+    if is_wind_cells(fc):        # part C's own cell export (wind_zones.geojson) -> zone format
+        fc = wind_cells_to_zones(fc, cfg)
     meta = fc.get("metadata") or {}
     for key in ("schema_version", "model_run_id", "generated", "source", "is_mock"):
         if key not in meta:

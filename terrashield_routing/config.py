@@ -37,11 +37,17 @@ def load_config(
     base_dir: str | Path | None = None,
 ) -> Config:
     """Read the YAML config (default: the one shipped with the package) and apply overrides."""
-    raw = yaml.safe_load(Path(path or DEFAULT_CONFIG_PATH).read_text(encoding="utf-8"))
+    cfg_path = Path(path or DEFAULT_CONFIG_PATH)
+    raw = yaml.safe_load(cfg_path.read_text(encoding="utf-8"))
     if overrides:
         raw = _merge(raw, overrides)
     cfg = Config(raw)
-    cfg.base_dir = Path(base_dir or raw.get("base_dir") or Path.cwd()).resolve()
+    if base_dir:                      # explicit argument: relative to the working directory
+        cfg.base_dir = Path(base_dir).resolve()
+    elif raw.get("base_dir"):         # from the YAML: relative to the YAML file
+        cfg.base_dir = (cfg_path.parent / raw["base_dir"]).resolve()
+    else:
+        cfg.base_dir = Path.cwd().resolve()
     return cfg
 
 

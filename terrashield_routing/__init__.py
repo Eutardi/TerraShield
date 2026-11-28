@@ -6,7 +6,7 @@ Truck app:      plan_clearance(building_id_or_point, depot=None, zones=..., site
                 plan_clearance_batch(...), clearance_sites_status(...), allowed_clearance_area(...)
 Setup:          setup()   # roads + sensitive sites + mock data (only what is missing)
 
-All points are [lon, lat]. Every result has .to_geojson(). See BRIEFING.md.
+All points are [lon, lat]. Every result has .to_geojson(). See README.md.
 Planning estimates, not measurements. Verify on site before any work.
 """
 

@@ -142,9 +142,10 @@ For routing, start `python -m routing serve` instead (same address, see [Routing
   - *Route* (needs `python -m routing serve`): tap start and destination, foot / bike / car; the
     blue route goes around the zones of the selected day, the grey dashed line is the fastest route
     for comparison. Shows whether red is crossed, metres per zone and all warnings.
-- **Authorities tab**: Galileo planning view coming soon; *Clearance trucks* (needs `python -m routing serve`):
-  pick a damaged building, get the chosen storage site (test sites), excluded sites with reasons and the
-  truck route; clearance estimate (tonnes, truck trips),
+- **Authorities tab**: Galileo planning view coming soon; *Asbestos storage sites* (needs `python -m routing serve`):
+  map of where storage is allowed (not within 500 m of schools, kindergartens, hospitals, care homes,
+  300 m of playgrounds and clinics, or in a red zone) and a check for any place on the map, with the
+  truck route from a chosen building; *Clearance trucks*: best of the test storage sites; clearance estimate (tonnes, truck trips),
   largest debris first, full damage overview with asbestos and damage filters, and a preview of
   civilian reports and sign-ups.
 

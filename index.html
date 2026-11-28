@@ -530,19 +530,33 @@
           <h2>Coming soon</h2>
           <p>Planning view for authorities with Galileo positioning, built by our team.</p>
         </div>
-        <!-- ---- clearance trucks (routing/ package) ---- -->
+        <!-- ---- asbestos storage sites + clearance trucks (routing/ package) ---- -->
         <div class="card">
-          <div class="card-head"><h3>Clearance trucks</h3><span>prototype · test storage sites</span></div>
+          <div class="card-head"><h3>Asbestos storage sites</h3><span>away from schools &amp; hospitals</span></div>
           <div class="card-body">
-            <p class="meta" style="margin:0 0 10px">Pick a damaged building. TerraShield chooses a storage site that keeps the
-              distance rules to schools and hospitals, and plans the loaded truck route around the zones of the selected day.</p>
+            <p class="meta" style="margin:0 0 10px">Where may asbestos debris be stored? Not within 500 m of schools,
+              kindergartens, hospitals and care homes, not within 300 m of playgrounds and clinics, and not in a red zone.</p>
+            <div class="row">
+              <button type="button" class="btn ghost" id="t-area"><svg class="i"><use href="#i-layers"/></svg>Show allowed area</button>
+              <button type="button" class="btn ghost" id="t-pick"><svg class="i"><use href="#i-pin"/></svg>Check a place</button>
+            </div>
+            <p class="loc" id="t-text">Show the allowed area, or check a place on the map.</p>
+          </div>
+        </div>
+        <div id="t-area-info"></div>
+        <div id="t-check"></div>
+        <div class="card">
+          <div class="card-head"><h3>Clearance trucks</h3><span>route from a building</span></div>
+          <div class="card-body">
+            <p class="meta" style="margin:0 0 10px">The building whose debris is moved. A checked place gets the truck route
+              from here; “Plan with test sites” picks the best of the test storage sites.</p>
             <select id="t-building" aria-label="Building to clear"></select>
             <div class="label">Danger zones</div>
             <div class="seg" id="t-zones">
               <button data-v="file" aria-pressed="true">Wind model</button>
               <button data-v="mock" aria-pressed="false">Test zones</button>
             </div>
-            <button type="button" class="btn" id="t-plan" style="width:100%;margin-top:12px"><svg class="i"><use href="#i-truck"/></svg>Plan clearance</button>
+            <button type="button" class="btn" id="t-plan" style="width:100%;margin-top:12px"><svg class="i"><use href="#i-truck"/></svg>Plan with test sites</button>
           </div>
         </div>
         <div id="t-result"></div>
@@ -732,7 +746,7 @@
   const groups = {
     damage: L.layerGroup(), known: L.layerGroup(), zones: L.layerGroup(), lights: L.layerGroup(), scen: L.layerGroup(),
     signups: L.layerGroup(), reports: L.layerGroup(), pick: L.layerGroup(),
-    route: L.layerGroup(), rzones: L.layerGroup(), truck: L.layerGroup(),   // routing
+    route: L.layerGroup(), rzones: L.layerGroup(), truck: L.layerGroup(), storage: L.layerGroup(),   // routing
   };
   const meLayer = L.layerGroup().addTo(map);
 
@@ -858,10 +872,11 @@
   function applyView() {
     Object.values(groups).forEach(g => g.remove());
     const show = { help: ["zones", "lights", "scen"], report: ["known", "reports", "pick"],
-                   pass: ["signups"], gov: ["damage", "reports", "signups", "rzones", "truck"],
+                   pass: ["signups"], gov: ["storage", "damage", "reports", "signups", "rzones", "truck"],
                    route: ["rzones", "route"] }[state.view];
     show.forEach(k => groups[k].addTo(map));
-    map.getContainer().style.cursor = (state.view === "report" && picking) || state.view === "route" ? "crosshair" : "";
+    map.getContainer().style.cursor = (state.view === "report" && picking) || state.view === "route"
+      || (state.view === "gov" && typeof tstate !== "undefined" && tstate.picking) ? "crosshair" : "";
     renderLegend();
     if (typeof routingViewChanged === "function") routingViewChanged();   // routing
   }
@@ -878,6 +893,7 @@
       pass: `<span><i class="dot" style="background:${GREEN}"></i>Places you signed up for</span>`,
       gov: `<span><i class="dot dot-fill"></i>Damaged, asbestos likely/possible</span><span><i class="dot dot-ring"></i>Damaged, no asbestos expected</span>`
          + `<span><i class="dot" style="background:${PURPLE}"></i>Civilian reports</span><span><i class="dot" style="background:${GREEN}"></i>Volunteer sign-ups</span>`
+         + (groups.storage.getLayers().length ? `<span>${sq("rgba(47,158,87,.35)")}Storage allowed</span><span>${sq("rgba(221,91,82,.30)")}500 m: schools, kindergartens, hospitals</span><span>${sq("rgba(239,154,60,.30)")}300 m: playgrounds, clinics</span>` : "")
          + (groups.truck.getLayers().length ? `<span>${sq(BLUE)}Truck route</span><span><i class="dot" style="background:${GREEN}"></i>Chosen site</span><span><i class="dot" style="background:${RED}"></i>Excluded site</span>` : ""),
       route: `<span>${sq(BLUE)}Recommended route</span><span>${sq("#9aa8a0")}Fastest route (ignores zones)</span>`
            + `<span>${sq("rgba(221,91,82,.55)")}Red zone</span><span>${sq("rgba(239,154,60,.55)")}Orange zone</span>`,
@@ -1465,7 +1481,9 @@
     lowest_exposure_fallback: "No route avoids the red zones – this is the route with the least exposure",
   };
   const rstate = { mode: "foot", zones: "file", from: null, to: null, seq: 0 };
-  const tstate = { zones: "file", seq: 0 };
+  const tstate = { zones: "file", seq: 0, picking: false, areaShown: false, checkAt: null };
+  const CAT_TXT = { school: "school", kindergarten: "kindergarten", hospital: "hospital", care_home: "care home",
+                    playground: "playground", clinic: "clinic", residential: "residential building" };
   const zoneCache = {};
   let disclaimer = "Planning estimates, not measurements. Verify on site before any work.";
 
@@ -1588,6 +1606,7 @@
   }
 
   function onRouteClick(e) {
+    if (state.view === "gov" && tstate.picking) return checkSite(e.latlng);
     if (state.view !== "route") return;
     if (!rstate.from || rstate.to) { rstate.from = e.latlng; rstate.to = null; rstate.seq++; $("r-result").innerHTML = ""; }
     else rstate.to = e.latlng;
@@ -1612,6 +1631,7 @@
     if (!bid) return;
     const seq = ++tstate.seq;
     groups.truck.clearLayers();
+    tstate.checkAt = null; $("t-check").innerHTML = "";
     $("t-result").innerHTML = '<div class="soft"><svg class="i"><use href="#i-truck"/></svg><div>Planning the clearance…</div></div>';
     showRoutingZones(tstate.zones, null);
     try {
@@ -1673,22 +1693,112 @@
       <p class="r-fine">${esc(disclaimer)} Next step for this building: ${esc(b.next_step || "–")}.</p>`;
   }
 
+  // ---- asbestos storage sites: allowed area + check a place
+  async function showStorageArea(force = false) {
+    if (tstate.areaShown && !force) {          // second click hides it again
+      tstate.areaShown = false; groups.storage.clearLayers(); $("t-area-info").innerHTML = "";
+      $("t-area").lastChild.textContent = "Show allowed area"; renderLegend(); return;
+    }
+    $("t-area-info").innerHTML = '<div class="soft"><svg class="i"><use href="#i-layers"/></svg><div>Computing the allowed area…</div></div>';
+    try {
+      const fc = await api("storage_area", zoneParams(tstate.zones));
+      groups.storage.clearLayers();
+      const near500 = new Set(["school", "kindergarten", "hospital", "care_home"]);
+      L.geoJSON(fc, { interactive: false, style: f => {
+        const p = f.properties;
+        if (p.role === "allowed_area") return { color: GREEN, weight: 1.5, fillColor: GREEN, fillOpacity: 0.16 };
+        if (p.role === "excluded_zone") return { stroke: false, fillColor: RED, fillOpacity: 0.4 };
+        return { stroke: false, fillColor: near500.has(p.category) ? RED : ORANGE, fillOpacity: 0.16 };
+      } }).addTo(groups.storage);
+      tstate.areaShown = true;
+      $("t-area").lastChild.textContent = "Hide allowed area";
+      const allowed = fc.features.find(f => f.properties.role === "allowed_area");
+      const bufs = fc.features.filter(f => f.properties.role === "exclusion_buffer").map(f => f.properties);
+      const list = r => bufs.filter(b => b.radius_m === r).map(b => `${b.site_count} ${CAT_TXT[b.category] || b.category}${b.site_count === 1 ? "" : "s"}`).join(", ");
+      $("t-area-info").innerHTML = `<div class="card"><div class="card-head"><h3>Allowed area</h3>
+          <span>${allowed ? allowed.properties.area_km2 : "–"} km² of the planning area</span></div>
+        <div class="card-body"><table class="kv">
+          ${list(500) ? `<tr><td>500 m around</td><td>${esc(list(500))}</td></tr>` : ""}
+          ${list(300) ? `<tr><td>300 m around</td><td>${esc(list(300))}</td></tr>` : ""}
+          <tr><td>Also excluded</td><td>red zones${tstate.zones === "file" && dayParam().day ? " of " + esc(shortDay(dayParam().day)) : " (test zones)"}</td></tr>
+        </table>
+        <p class="meta" style="margin:8px 0 0">Green = meets the distance rules. Candidate area only: a real site needs official
+          designation and an on-site check. Homes are not excluded yet (team setting).</p></div></div>`;
+      renderLegend();
+    } catch (e) { $("t-area-info").innerHTML = errBox(e); }
+  }
+
+  function startPick() {
+    tstate.picking = true;
+    $("t-text").textContent = "Tap the place on the map.";
+    toast("Tap a place on the map to check it.");
+    applyView();
+    if (isMobile()) window.scrollTo({ top: 0, behavior: "smooth" });
+  }
+
+  async function checkSite(latlng) {
+    tstate.picking = false; tstate.checkAt = latlng;
+    applyView();
+    const seq = ++tstate.seq;
+    groups.truck.clearLayers(); $("t-result").innerHTML = "";
+    $("t-text").textContent = `Checking ${latlng.lat.toFixed(5)}, ${latlng.lng.toFixed(5)}…`;
+    $("t-check").innerHTML = '<div class="soft"><svg class="i"><use href="#i-pin"/></svg><div>Checking the distance rules…</div></div>';
+    try {
+      const d = await api("site_check", { at: `${latlng.lng},${latlng.lat}`, building: $("t-building").value, ...zoneParams(tstate.zones) });
+      if (seq === tstate.seq) renderSiteCheck(d, latlng);
+    } catch (e) { if (seq === tstate.seq) $("t-check").innerHTML = errBox(e); }
+  }
+
+  function renderSiteCheck(d, latlng) {
+    const e = d.eligibility, ok = e.eligible;
+    if (d.plan) renderTruck(d.plan);          // draws the truck route to this place (clears nothing else)
+    L.circleMarker(latlng, { radius: 11, color: "#fff", weight: 3, fillColor: ok ? GREEN : RED, fillOpacity: 1 })
+      .bindTooltip(ok ? "Meets the distance rules" : "Not allowed here", { permanent: true, direction: "top", offset: [0, -12] })
+      .addTo(groups.truck);
+    const rows = Object.entries(d.rules_m).map(([cat, min]) => {
+      const n = e.nearest_sensitive_m[cat], pass = n == null || n >= min;
+      return `<tr><td>Nearest ${esc(CAT_TXT[cat] || cat)} <span class="opt">(min ${min} m)</span></td>
+        <td style="color:${pass ? "var(--green)" : "var(--red)"}">${n == null ? "none nearby" : km(n)} ${pass ? "✓" : "✕"}</td></tr>`;
+    }).join("");
+    const other = e.reasons.filter(r => !r.startsWith("TOO_CLOSE_TO:")).map(reasonText);
+    $("t-text").textContent = "Tap “Check a place” again to try another spot.";
+    $("t-check").innerHTML = `<div class="hero">
+        <div class="eyebrow">Checked place</div>
+        <div class="hero-title">${ok ? "Meets the distance rules" : "Not allowed here"}</div>
+        <span class="hero-tag" style="background:${ok ? "var(--leaf)" : "#f2a19b"}">${ok ? "Candidate for asbestos storage" : `${e.reasons.length} rule${e.reasons.length === 1 ? "" : "s"} broken`}</span>
+        <div class="hero-row"><span>${latlng.lat.toFixed(5)}, ${latlng.lng.toFixed(5)}</span></div>
+      </div>
+      <div class="card"><div class="card-head"><h3>Distance rules</h3></div><div class="card-body"><table class="kv">${rows}</table>
+        ${other.length ? `<p class="meta" style="color:var(--red);margin:8px 0 0">Also: ${esc(other.join("; "))}</p>` : ""}</div></div>
+      ${ok && !d.plan && !d.plan_error ? '<p class="r-fine">Choose a building below to get the truck route to this place.</p>' : ""}
+      ${d.plan_error ? errBox(new Error(d.plan_error.message)) : ""}`;
+    renderLegend();
+  }
+
   // ---- wiring
   function routingViewChanged() {
     if (state.view === "route") showRoutingZones(rstate.zones, $("r-zinfo"));
     else if (state.view === "gov") showRoutingZones(tstate.zones, null);
   }
+  function refreshTruckSide() {        // zones changed: redo whatever the authorities view shows
+    if (tstate.areaShown) showStorageArea(true);
+    if (tstate.checkAt) checkSite(tstate.checkAt);
+    else if (groups.truck.getLayers().length) planTruck();
+  }
   function routingDayChanged() {
     routingViewChanged();
     if (rstate.zones === "file" && rstate.from && rstate.to) planRoute();
-    if (tstate.zones === "file" && groups.truck.getLayers().length) planTruck();
+    if (tstate.zones === "file") refreshTruckSide();
   }
 
   function initRouting() {
     try {
       segment("r-mode", v => { rstate.mode = v; planRoute(); });
       segment("r-zones", v => { rstate.zones = v; showRoutingZones(v, $("r-zinfo")); planRoute(); });
-      segment("t-zones", v => { tstate.zones = v; showRoutingZones(v, null); if (groups.truck.getLayers().length) planTruck(); });
+      segment("t-zones", v => { tstate.zones = v; showRoutingZones(v, null); refreshTruckSide(); });
+      $("t-area").addEventListener("click", () => showStorageArea());
+      $("t-pick").addEventListener("click", startPick);
+      $("t-building").addEventListener("change", () => { if (tstate.checkAt) checkSite(tstate.checkAt); });
       map.on("click", onRouteClick);
       $("r-clear").addEventListener("click", () => {
         rstate.from = rstate.to = null; rstate.seq++; $("r-result").innerHTML = ""; drawRoutePoints();

@@ -10,6 +10,8 @@ Serves the web app (index.html + layers/) from the repo root, like `python -m ht
   GET /api/zones?zones=file|mock[&day=YYYY-MM-DD]           zones as used by the routing (normalised)
   GET /api/route?from=LON,LAT&to=LON,LAT&mode=foot|bike|car&zones=file|mock[&day=...]
   GET /api/clearance?building=w123&zones=file|mock[&day=...]&sites=mock|file
+  GET /api/storage_area?zones=file|mock[&day=...]       where a storage site is allowed + exclusion buffers
+  GET /api/site_check?at=LON,LAT[&building=w123]&zones=...  check one place; with building: truck route there
 
 zones=file uses part C's zone file; with day=... the file of that demo day from
 layers/wind/days.json (paths.wind_days), as chosen in the web app's day picker.
@@ -32,7 +34,7 @@ from pathlib import Path
 from urllib.parse import parse_qs, urlparse
 
 from .civilian import default_router, plan_civilian_route
-from .clearance import plan_clearance
+from .clearance import _active_categories, allowed_clearance_area, clearance_sites_status, plan_clearance
 from .config import Config, get_config
 from .messages import RoutingError
 from .zones import load_zones
@@ -117,7 +119,37 @@ def handle_api(path: str, q: dict, cfg: Config) -> dict:
         plan = plan_clearance(bid, zones=_zones(q, cfg),
                               sites=_choice(q, "sites", SITE_CHOICES, "mock"), cfg=cfg)
         return plan.to_geojson()
+    if path == "/api/storage_area":
+        return allowed_clearance_area(_zones(q, cfg), cfg=cfg).to_geojson()
+    if path == "/api/site_check":
+        return _site_check(q, cfg)
     raise BadRequest(f"unknown endpoint {path}")
+
+
+def _site_check(q: dict, cfg: Config) -> dict:
+    """Check a place proposed on the map against the storage-site rules; if it passes and a
+    building is given, plan the loaded truck route from that building to it."""
+    at = _point(q, "at")
+    bid = q.get("building", [""])[0]
+    if bid and not BUILDING_ID.match(bid):
+        raise BadRequest("'building' must be an id like w89677381")
+    site = {"type": "FeatureCollection",
+            "metadata": {"is_mock": False, "source": "place proposed in the web app"},
+            "features": [{"type": "Feature", "geometry": {"type": "Point", "coordinates": at},
+                          "properties": {"site_id": "proposed", "name": "Proposed site",
+                                         "accepts": ["storage", "recycling"], "capacity_t": None,
+                                         "remaining_capacity_t": None, "is_mock": False}}]}
+    zones = _zones(q, cfg)
+    status = clearance_sites_status("storage", zones=zones, sites=site, cfg=cfg).to_geojson()
+    out = {"point": at, "eligibility": status["features"][0]["properties"], "metadata": status["metadata"],
+           "rules_m": {cat: r["exclusion_m"] for cat, r in _active_categories(cfg).items()},
+           "plan": None, "plan_error": None}
+    if bid and out["eligibility"]["eligible"]:
+        try:
+            out["plan"] = plan_clearance(bid, zones=zones, sites=site, cfg=cfg).to_geojson()
+        except RoutingError as exc:
+            out["plan_error"] = exc.to_dict()
+    return out
 
 
 def make_handler(cfg: Config):

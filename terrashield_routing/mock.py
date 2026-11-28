@@ -71,13 +71,14 @@ def make_mock_zones(out_path: str | Path | None = None, *, wind_deg: float | Non
     return fc
 
 
-# Mock candidate sites. Locations are arbitrary points on the Kharkiv outskirts, NOT real sites.
+# Mock candidate sites. Locations are arbitrary points inside the prototype routing area
+# (routing.yaml -> routing_area, around Pivnichna Saltivka), NOT real sites.
 # One is placed deliberately ~200 m from a school in the study area so exclusion can be tested.
 _MOCK_SITES = [
-    ("mock-se", "MOCK storage south-east", [36.4650, 49.9480], ["storage"], 60000, 45000),
-    ("mock-sw", "MOCK storage south-west", [36.1450, 49.9650], ["storage", "recycling"], 40000, 2000),
-    ("mock-n", "MOCK storage north", [36.2350, 50.0900], ["storage"], None, None),
-    ("mock-e", "MOCK recycling east", [36.4300, 50.0400], ["recycling"], 80000, 80000),
+    ("mock-se", "MOCK storage south-east", [36.3950, 50.0120], ["storage"], 60000, 45000),
+    ("mock-sw", "MOCK storage south-west", [36.3220, 50.0150], ["storage", "recycling"], 40000, 2000),
+    ("mock-n", "MOCK storage north", [36.3450, 50.0620], ["storage"], None, None),
+    ("mock-e", "MOCK recycling east", [36.3980, 50.0300], ["recycling"], 80000, 80000),
 ]
 
 

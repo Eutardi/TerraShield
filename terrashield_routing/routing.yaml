@@ -21,13 +21,17 @@ paths:
   danger_zones_mock: data/routing/mock/danger_zones.mock.geojson       # zones="mock" (created on first use)
   clearance_sites: data/routing/clearance_sites.geojson      # real candidate storage sites (none yet)
   clearance_sites_mock: data/routing/mock/clearance_sites.mock.geojson # sites="mock" (created on first use)
-  sensitive_sites: data/routing/sensitive_sites.geojson      # setup() downloads from OSM; refresh: setup(sensitive=True)
-  roads: data/routing/roads_kharkiv.json.gz                  # setup() downloads from OSM; refresh: setup(roads=True)
-  # data/ is git-ignored: every file under data/routing/ is (re)created by setup() or by mock use.
+  sensitive_sites: layers/routing/sensitive_sites.geojson    # in Git; from OSM via setup(sensitive=True)
+  roads: layers/routing/roads.json.gz                        # in Git; from OSM via setup(roads=True)
+  # Roads and sensitive sites are in Git (layers/) so a hosted server needs no download.
+  # data/ is git-ignored: the mock files under data/routing/ are created on first use.
 
 # Points outside this box -> POINT_OUT_OF_AREA. Also the area roads are downloaded for.
 routing_area:
-  bbox: [36.05, 49.85, 36.55, 50.15]   # lon_min, lat_min, lon_max, lat_max (Kharkiv + margin)
+  # Prototype: Pivnichna Saltivka 1-5 (scripts/build_buildings.py BBOX 36.3482, 50.0316, 36.3706, 50.0424)
+  # + about 2.5 km on each side for detours and storage sites. Points outside -> POINT_OUT_OF_AREA.
+  # Changing it: run `python -m terrashield_routing setup --force` to download roads + sites again.
+  bbox: [36.31, 50.005, 36.41, 50.07]   # lon_min, lat_min, lon_max, lat_max (~7 x 7 km)
 
 routing:
   engine: local              # local (plain Python, no server) | graphhopper (server or hosted API)

@@ -23,7 +23,8 @@ Built for the CASSINI Hackathon, Darmstadt (November 2026).
 TerraShield/
 ├── data/        raw inputs – NOT in Git (big files, licences)
 ├── layers/      small results the app reads – in Git
-└── scripts/     one script per step: reads data/, writes layers/
+├── scripts/     one script per step: reads data/, writes layers/
+└── terrashield_routing/   routing around the danger zones (Python package + local web server)
 ```
 
 | Path | What it is |
@@ -38,6 +39,7 @@ TerraShield/
 | `scripts/fetch_openmeteo.py` | Downloads hourly past weather from Open-Meteo (free, no API key) as input for the wind model |
 | `scripts/fetch_openweather.py` | Alternative: downloads hourly weather from OpenWeather (needs an API key) |
 | `layers/wind/` | Wind model results (maps and time series as PNG) |
+| `terrashield_routing/` | Routes for civilians and clearance trucks around the wind model's zones; settings in `routing.yaml` |
 
 ## Setup
 
@@ -126,6 +128,8 @@ directly does not work, the browser blocks loading the data):
 python -m http.server 8000      # then open http://localhost:8000
 ```
 
+For routing, start `python -m terrashield_routing serve` instead (same address, see [Routing](#routing)).
+
 - **Civilian tab** (no tonnages – those are for planners)
   - *Help here* (start page): buildings with minor or moderate damage, each with a status ring from
     the wind model (highest air value within 30 m during 8–16 h): green below 0.01 f/cc (help possible),
@@ -141,6 +145,39 @@ python -m http.server 8000      # then open http://localhost:8000
 
 Demo only: sign-ups and reports are stored in the visitor's browser (localStorage), nothing
 is sent anywhere. A real version needs a backend that sends reports only to the authorities.
+
+## Routing
+
+`terrashield_routing/` plans routes on OpenStreetMap roads around the wind model's zones. Plain
+Python, no API key, works offline once the roads are downloaded.
+
+- **Civilians** (foot, bike, car): red zones are blocked, orange and yellow are avoided where possible.
+- **Clearance trucks**: picks a storage site that keeps the distance rules (500 m to schools,
+  kindergartens, hospitals, care homes; 300 m to playgrounds and clinics) and routes the loaded
+  truck there. Trucks may cross red at a high cost.
+
+```powershell
+python -m terrashield_routing setup    # once: downloads the Kharkiv roads and schools/hospitals from OSM (slow)
+python -m terrashield_routing serve    # web map + routing API, open http://localhost:8000
+```
+
+`serve` replaces `python -m http.server`: it serves the web map and answers its routing requests
+(`/api/route`, `/api/clearance`, `/api/zones`; only on localhost). The zones come from the wind
+model's `wind_zones.geojson` of the day chosen in the day picker: air value ≥ 0.1 f/cc = red,
+0.01–0.1 = orange, the same limits as the map (`routing.yaml` → `zones.wind_cells`). All other
+settings (penalties, distance rules, road speeds) are in `routing.yaml`; values marked
+`PLACEHOLDER` are not decided by the team yet. Downloads and test data go to `data/routing/`.
+
+In Python, all points are `[lon, lat]`:
+
+```python
+from terrashield_routing import plan_civilian_route, plan_clearance
+r = plan_civilian_route([36.3440, 50.0400], [36.3740, 50.0400], "foot", zones="mock")
+r.recommended.status, r.recommended.crosses_red, [w.code for w in r.warnings]
+plan = plan_clearance("w89677381", zones="mock", sites="mock")    # sites="mock": no real storage sites yet
+```
+
+Results never call a route "safe" (only "no modelled exposure") and say when test data is used.
 
 ## Data sources and licences
 
@@ -172,11 +209,13 @@ and share derived databases under the same licence.
 - Wind model: the emission rates and model parameters are assumptions, not measurements, and
   the model is **not validated**. Read the result as a relative warning zone, not as real fibre
   concentrations.
+- Routing: travel times use simple speeds per road type (no traffic). The storage sites are test
+  data until real sites and capacities are known.
 - **Always verify on site** before acting, especially for asbestos and unexploded ordnance.
   TerraShield supports decisions; it does not replace inspection by qualified people.
 
 ## Roadmap
 
 - Galileo positioning layer
-- Truck routing
+- Truck routing with real storage sites (the prototype uses test sites)
 - Show the wind model's warning zones on the web map

@@ -1,7 +1,8 @@
 """Local web server for the TerraShield web app (index.html) with a JSON routing API.
 
-    python -m terrashield_routing serve            # http://localhost:8000
+    python -m terrashield_routing serve            # http://localhost:8000 (only this computer)
     python -m terrashield_routing serve --port 8080
+    HOST=0.0.0.0 PORT=10000 python -m terrashield_routing serve   # hosted (e.g. Render, see render.yaml)
 
 Serves the web app (index.html + layers/) from the repo root, like `python -m http.server`, plus:
 
@@ -14,12 +15,13 @@ zones=file uses part C's zone file; with day=... the file of that demo day from
 layers/wind/days.json (paths.wind_days), as chosen in the web app's day picker.
 
 Responses are the results' .to_geojson(). Errors: HTTP 400 {"error_code", "message"}.
-Only listens on 127.0.0.1. Standard library only (no extra packages).
+Listens on 127.0.0.1 unless HOST/--host says otherwise. Standard library only (no extra packages).
 """
 
 from __future__ import annotations
 
 import json
+import os
 import re
 import sys
 import threading
@@ -29,7 +31,7 @@ from http.server import SimpleHTTPRequestHandler, ThreadingHTTPServer
 from pathlib import Path
 from urllib.parse import parse_qs, urlparse
 
-from .civilian import plan_civilian_route
+from .civilian import default_router, plan_civilian_route
 from .clearance import plan_clearance
 from .config import Config, get_config
 from .messages import RoutingError
@@ -158,18 +160,28 @@ def make_handler(cfg: Config):
             self.send_error(HTTPStatus.NOT_FOUND)
 
         def do_HEAD(self):
-            self.send_error(HTTPStatus.METHOD_NOT_ALLOWED)
+            path = urlparse(self.path).path
+            if path in STATIC_FILES or (path.startswith(STATIC_PREFIXES) and ".." not in path):
+                return super().do_HEAD()
+            self.send_error(HTTPStatus.NOT_FOUND)
 
     return Handler
 
 
-def serve(port: int = 8000, cfg: Config | None = None) -> None:
+def serve(port: int = 8000, host: str = "127.0.0.1", cfg: Config | None = None) -> None:
     cfg = cfg or get_config()
     if not cfg.path("roads").exists():
         print("Road network missing: run `python -m terrashield_routing setup` first "
               "(the web app works, but routes will fail until then).")
-    httpd = ThreadingHTTPServer(("127.0.0.1", port), make_handler(cfg))
-    print(f"TerraShield web app: http://localhost:{port}   (serving {Path(cfg.base_dir)}; Ctrl+C to stop)")
+    else:
+        try:   # load the road graph now, so the first visitor does not wait
+            info = default_router(cfg).info()
+            print(f"road network loaded (OSM {info.get('osm_timestamp')}, bbox {info.get('bbox')})")
+        except Exception as exc:
+            print(f"road network could not be loaded: {exc}")
+    httpd = ThreadingHTTPServer((host, port), make_handler(cfg))
+    shown = "localhost" if host in ("127.0.0.1", "localhost") else host
+    print(f"TerraShield web app: http://{shown}:{port}   (serving {Path(cfg.base_dir)}; Ctrl+C to stop)", flush=True)
     try:
         httpd.serve_forever()
     except KeyboardInterrupt:
@@ -179,5 +191,8 @@ def serve(port: int = 8000, cfg: Config | None = None) -> None:
 
 
 def main(argv: list[str]) -> None:
-    port = int(argv[argv.index("--port") + 1]) if "--port" in argv else 8000
-    serve(port)
+    """--port / --host, or the environment variables PORT / HOST (set by hosts such as Render).
+    Default: 127.0.0.1:8000 (only this computer). A host needs HOST=0.0.0.0."""
+    port = int(argv[argv.index("--port") + 1]) if "--port" in argv else int(os.environ.get("PORT", 8000))
+    host = argv[argv.index("--host") + 1] if "--host" in argv else os.environ.get("HOST", "127.0.0.1")
+    serve(port, host)

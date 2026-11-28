@@ -161,7 +161,7 @@ class LocalRouter:
         ow = np.array([per_way[w][2] for w in self.way_of], dtype=int)
         fwd, bwd = ok & (ow >= 0), ok & (ow <= 0)
         fwd, bwd = self._drop_islands(fwd, bwd, lc["min_network_size"])
-        with np.errstate(divide="ignore"):
+        with np.errstate(divide="ignore", invalid="ignore"):   # 0-length / 0-speed edges -> inf via where
             t = np.where(kmh > 0, self.length / (kmh / 3.6), np.inf)
         return {"fwd": fwd, "bwd": bwd, "time": t, "vmax": max(speeds.values()) / 3.6}
 

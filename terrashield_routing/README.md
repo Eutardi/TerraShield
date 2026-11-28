@@ -36,6 +36,27 @@ plan["chosen_site_id"], plan["excluded_sites"]
 The first route after start-up loads the road graph (a few seconds); later routes take well under
 a second to a few seconds.
 
+### In the web app
+
+```bash
+python -m terrashield_routing serve        # then open http://localhost:8000
+```
+
+Serves the web app (`index.html`, `layers/`) like `python -m http.server`, plus a JSON API that
+the page calls (`server.py`, standard library only, listens on 127.0.0.1):
+
+- **Civilian → Route**: tap start and destination; foot / bike / car; wind-model or test zones.
+  Blue = recommended route, grey dashed = fastest route for comparison; dashed areas = the zones
+  exactly as the routing uses them. The panel shows status, whether red is crossed, metres per
+  zone level, the comparison with the fastest route and all warnings.
+- **Authorities → Clearance trucks**: pick a damaged building (priority order) → chosen storage
+  site, alternatives, excluded sites with reasons, loaded truck route.
+
+API (all GET, results are `.to_geojson()`; errors: HTTP 400 `{error_code, message}`):
+`/api/health`, `/api/zones?zones=file|mock`,
+`/api/route?from=LON,LAT&to=LON,LAT&mode=foot|bike|car&zones=file|mock`,
+`/api/clearance?building=w89677381&zones=file|mock&sites=mock|file`.
+
 ## Files it reads
 
 All paths are in `routing.yaml -> paths`, relative to the repo root (works from any working dir).
@@ -122,7 +143,7 @@ a GeoJSON dict or a `ZoneSet`. Every result has `.to_geojson()`.
 loading · `wind_cells.py` part C cells → zones · `custom_model.py` zones → penalties · `local_router.py` road graph + A* ·
 `router.py` optional self-hosted GraphHopper · `exposure.py` · `data.py` readers · `messages.py`
 codes and texts · `geo.py` coordinates (EPSG:32637 for metres) · `results.py` · `mock.py` ·
-`sensitive.py` / `overpass.py` OSM download · `prepare.py` `setup()`.
+`sensitive.py` / `overpass.py` OSM download · `prepare.py` `setup()` · `server.py` web server + API.
 
 ## Open questions
 

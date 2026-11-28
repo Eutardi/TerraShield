@@ -17,6 +17,7 @@ crs:
 paths:
   buildings: layers/terrashield_buildings.geojson            # part A (read-only), scripts/build_buildings.py
   danger_zones: layers/wind/wind_zones.geojson               # part C, scripts/terrashield_multiday_3d_v2.py (cells, see zones.wind_cells)
+  wind_days: layers/wind/days.json                           # web app's demo days (server: zones of the chosen day)
   danger_zones_mock: data/routing/mock/danger_zones.mock.geojson       # zones="mock" (created on first use)
   clearance_sites: data/routing/clearance_sites.geojson      # real candidate storage sites (none yet)
   clearance_sites_mock: data/routing/mock/clearance_sites.mock.geojson # sites="mock" (created on first use)

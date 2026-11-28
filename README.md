@@ -34,6 +34,9 @@ TerraShield/
 | `scripts/build_buildings.py` | Builds the building layer from OSM, UNOSAT and GHSL (schema 1.0) |
 | `scripts/add_eth_damage.py` | Adds ETH Zurich damage estimates to the building layer (schema 1.1) |
 | `scripts/damage_eth.py` | Inspects the ETH parquet file (and can cut out an area) |
+| `scripts/terrashield_multiday_3d_v2.py` | Wind model: 3D particle simulation of asbestos fibre spread from damaged buildings over several days |
+| `scripts/fetch_openweather.py` | Downloads hourly weather from OpenWeather as input for the wind model |
+| `layers/wind/` | Wind model results (maps and time series as PNG) |
 
 ## Setup
 
@@ -82,6 +85,28 @@ python scripts/damage_eth.py inspect --source data/buildings_preds.parquet
 
 Important: step 1 overwrites the layer without the ETH fields, so always run step 2 after it.
 
+### Wind model (asbestos fibre spread)
+
+A 3D particle model that simulates how wind carries asbestos fibres from damaged buildings,
+over several days. It reads the building layer (height = floors × 3 m, damage class, asbestos
+likelihood, debris) for 20 neighbouring buildings (list `AREA_IDS` in the script) and uses
+schools, kindergartens and hospitals as measuring points. It covers wind profile and atmospheric
+stability, rain wash-out, deposition, re-suspension and working hours (8–16 h).
+
+```powershell
+# With built-in demo weather (no download needed), 96 hours
+python scripts/terrashield_multiday_3d_v2.py 96 demo
+
+# With real weather: first download it (needs an OpenWeather API key, never commit it)
+$env:OWM_API_KEY = "<your key>"
+python scripts/fetch_openweather.py 2026-11-23T00:00 96 data/wetter.csv
+python scripts/terrashield_multiday_3d_v2.py 96 data/wetter.csv
+```
+
+Output: `layers/wind/multiday_maps.png` and `layers/wind/multiday_timeseries.png`, plus a
+summary table in the terminal. A 2-hour test takes about 20 s; longer runs with working hours
+take much longer, because more particles are released. Comments and output are in German.
+
 ## Data sources and licences
 
 | Source | Used for | Licence / credit |
@@ -89,6 +114,7 @@ Important: step 1 overwrites the layer without the ETH fields, so always run ste
 | **ETH Zurich** – Dietrich et al. (2025), *Communications Earth & Environment*, [doi:10.1038/s43247-025-02183-7](https://doi.org/10.1038/s43247-025-02183-7). Data: [Zenodo 15088349](https://zenodo.org/records/15088349). Code: [github.com/prs-eth/ukraine-damage-mapping-tool](https://github.com/prs-eth/ukraine-damage-mapping-tool) | Building damage estimates | Data: CC BY 4.0. Code: MIT |
 | **OpenStreetMap** | Building footprints and attributes | ODbL – © OpenStreetMap contributors |
 | **UNITAR-UNOSAT** – Kharkiv damage assessment, 2022-04-24 | Building damage classes | Check UNOSAT terms before redistribution |
+| **OpenWeather** – One Call API 3.0 (timemachine) | Hourly wind, rain and clouds for the wind model | Check OpenWeather terms; weather files stay in `data/` |
 | **Copernicus GHSL** – GHS-AGE and GHS-BUILT-H | Building age and height (asbestos likelihood, debris volume) | CC BY 4.0 – © European Union, European Commission Joint Research Centre (JRC) |
 
 **Note on the layers:** `layers/terrashield_buildings.geojson` is derived from OpenStreetMap,
@@ -107,6 +133,9 @@ and share derived databases under the same licence.
   2021 periods are treated as model false alarms.
 - ETH and UNOSAT agree on only a few buildings: UNOSAT shows damage on one date (2022-04-24),
   ETH covers 2022–2023 and uses different building outlines.
+- Wind model: the emission rates and model parameters are assumptions, not measurements, and
+  the model is **not validated**. Read the result as a relative warning zone, not as real fibre
+  concentrations.
 - **Always verify on site** before acting, especially for asbestos and unexploded ordnance.
   TerraShield supports decisions; it does not replace inspection by qualified people.
 
@@ -114,4 +143,4 @@ and share derived databases under the same licence.
 
 - Galileo positioning layer
 - Truck routing
-- Wind exposure zones
+- Show the wind model's warning zones on the web map

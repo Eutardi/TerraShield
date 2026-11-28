@@ -1,0 +1,320 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>TerraShield Damage Map</title>
+<link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/leaflet/1.9.4/leaflet.min.css">
+<style>
+  :root {
+    --blue: #1d4ed8;
+    --blue-soft: #e0e7ff;
+    --ink: #0f172a;
+    --muted: #64748b;
+    --line: #e2e8f0;
+    --bg: #f1f5f9;
+    --panel: #ffffff;
+    --warn-bg: #fff7e6;
+    --warn-ink: #7a4b00;
+  }
+  * { box-sizing: border-box; }
+  html, body { margin: 0; height: 100%; }
+  body {
+    background: var(--bg);
+    color: var(--ink);
+    font: 15px/1.45 system-ui, -apple-system, "Segoe UI", Roboto, sans-serif;
+    display: grid;
+    grid-template-columns: 380px 1fr;
+    grid-template-rows: 100%;
+  }
+  #panel {
+    background: var(--panel);
+    border-right: 1px solid var(--line);
+    display: flex;
+    flex-direction: column;
+    min-height: 0;
+  }
+  #map { height: 100%; }
+
+  header { padding: 20px 20px 12px; }
+  h1 { margin: 0; font-size: 20px; letter-spacing: -0.01em; }
+  .sub { margin: 2px 0 0; color: var(--muted); font-size: 13px; }
+
+  .warn {
+    margin: 0 20px 14px;
+    padding: 8px 12px;
+    background: var(--warn-bg);
+    color: var(--warn-ink);
+    border-radius: 8px;
+    font-size: 13px;
+  }
+
+  .stats {
+    display: grid;
+    grid-template-columns: repeat(3, 1fr);
+    gap: 8px;
+    margin: 0 20px 16px;
+  }
+  .stat { background: var(--bg); border-radius: 10px; padding: 10px 12px; }
+  .stat b { display: block; font-size: 20px; font-variant-numeric: tabular-nums; }
+  .stat span { color: var(--muted); font-size: 12px; }
+
+  .group { margin: 0 20px 14px; }
+  .label { font-size: 12px; font-weight: 600; color: var(--muted); text-transform: uppercase; letter-spacing: 0.04em; margin-bottom: 6px; }
+
+  .seg { display: flex; background: var(--bg); border-radius: 10px; padding: 3px; gap: 3px; }
+  .seg button {
+    flex: 1; border: 0; background: transparent; padding: 8px 6px; border-radius: 8px;
+    font: inherit; font-size: 13px; color: var(--ink); cursor: pointer;
+  }
+  .seg button[aria-pressed="true"] { background: var(--blue); color: #fff; font-weight: 600; }
+  .seg button small { opacity: 0.75; }
+
+  .chips { display: flex; flex-wrap: wrap; gap: 6px; }
+  .chip {
+    border: 1px solid var(--line); background: #fff; border-radius: 999px; padding: 6px 12px;
+    font: inherit; font-size: 13px; cursor: pointer; color: var(--ink);
+  }
+  .chip[aria-pressed="true"] { border-color: var(--blue); background: var(--blue-soft); color: var(--blue); font-weight: 600; }
+
+  .legend { display: flex; gap: 16px; font-size: 13px; color: var(--muted); margin: 0 20px 12px; flex-wrap: wrap; }
+  .legend i { display: inline-block; width: 12px; height: 12px; border-radius: 50%; vertical-align: -1px; margin-right: 6px; }
+  .dot-fill { background: var(--blue); box-shadow: 0 0 0 2px #fff, 0 0 0 3px var(--blue); }
+  .dot-ring { background: #fff; border: 3px solid var(--blue); }
+
+  #list { list-style: none; margin: 0; padding: 0 12px 12px; overflow-y: auto; flex: 1; min-height: 0; border-top: 1px solid var(--line); }
+  #list li button {
+    width: 100%; text-align: left; border: 0; background: transparent; padding: 10px 8px;
+    border-bottom: 1px solid var(--line); font: inherit; cursor: pointer; display: flex; gap: 10px; align-items: center; color: var(--ink);
+  }
+  #list li button:hover, #list li button:focus-visible { background: var(--bg); outline: none; }
+  #list .name { font-weight: 600; font-size: 14px; }
+  #list .meta { color: var(--muted); font-size: 12px; }
+  #list .t { margin-left: auto; font-variant-numeric: tabular-nums; font-size: 13px; white-space: nowrap; }
+  #list .empty { color: var(--muted); padding: 16px 8px; font-size: 14px; }
+  .list-head { display: flex; justify-content: space-between; padding: 12px 20px 6px; font-size: 12px; color: var(--muted); }
+
+  footer { padding: 10px 20px; border-top: 1px solid var(--line); font-size: 11px; color: var(--muted); }
+  footer a { color: inherit; }
+
+  .pop h3 { margin: 0 0 2px; font-size: 15px; }
+  .pop .tag { display: inline-block; padding: 2px 8px; border-radius: 999px; font-size: 12px; font-weight: 600; margin: 4px 4px 8px 0; }
+  .tag-dmg { background: var(--blue-soft); color: var(--blue); }
+  .tag-asb { background: #fde8e8; color: #9b1c1c; }
+  .tag-noasb { background: #e6f4ea; color: #1e6b34; }
+  .pop table { border-collapse: collapse; font-size: 13px; }
+  .pop td { padding: 2px 10px 2px 0; vertical-align: top; }
+  .pop td:first-child { color: var(--muted); }
+  .pop .next { margin-top: 8px; font-weight: 600; }
+
+  #error { display: none; position: absolute; inset: 0; z-index: 1000; background: rgba(241,245,249,.95); padding: 40px; font-size: 15px; }
+  #error code { background: #fff; padding: 2px 6px; border-radius: 4px; }
+
+  @media (max-width: 760px) {
+    body { grid-template-columns: 100%; grid-template-rows: 50vh auto; height: auto; }
+    #map { grid-row: 1; height: 50vh; }
+    #panel { grid-row: 2; border-right: 0; border-top: 1px solid var(--line); }
+    header { padding: 16px 16px 10px; }
+    .warn, .stats, .group, .legend { margin-left: 16px; margin-right: 16px; }
+    .list-head { padding-left: 16px; padding-right: 16px; }
+    #list { overflow: visible; }
+  }
+</style>
+</head>
+<body>
+  <aside id="panel">
+    <header>
+      <h1>TerraShield</h1>
+      <p class="sub">Damaged buildings · Nord-Saltivka, Kharkiv</p>
+    </header>
+
+    <div class="warn">Estimates, not measurements. Verify on site before any work.</div>
+
+    <div class="stats">
+      <div class="stat"><b id="s-count">–</b><span>damaged buildings</span></div>
+      <div class="stat"><b id="s-debris">–</b><span>tonnes debris</span></div>
+      <div class="stat"><b id="s-trips">–</b><span>truck trips</span></div>
+    </div>
+
+    <div class="group">
+      <div class="label">Asbestos</div>
+      <div class="seg" id="f-asb">
+        <button data-v="all" aria-pressed="true">All <small id="c-all"></small></button>
+        <button data-v="with" aria-pressed="false">With asbestos <small id="c-with"></small></button>
+        <button data-v="without" aria-pressed="false">Without <small id="c-without"></small></button>
+      </div>
+    </div>
+
+    <div class="group">
+      <div class="label">Damage (UNOSAT, 24 Apr 2022)</div>
+      <div class="chips" id="f-dmg"></div>
+    </div>
+
+    <div class="legend">
+      <span><i class="dot-fill"></i>Asbestos likely or possible</span>
+      <span><i class="dot-ring"></i>No asbestos expected</span>
+    </div>
+
+    <div class="list-head"><span>Building</span><span>Debris</span></div>
+    <ul id="list"></ul>
+
+    <footer>
+      Buildings © <a href="https://www.openstreetmap.org/copyright">OpenStreetMap contributors</a> (ODbL) ·
+      Damage: UNITAR-UNOSAT ·
+      Age &amp; height: Copernicus GHSL, EC JRC (CC BY 4.0) ·
+      Map tiles © OpenStreetMap / CARTO
+    </footer>
+  </aside>
+
+  <main id="map"></main>
+
+  <div id="error">
+    <h2>Could not load the building layer</h2>
+    <p>Browsers block local files. Start a small web server in the repo folder:</p>
+    <p><code>python -m http.server</code> and open <code>http://localhost:8000</code></p>
+  </div>
+
+<script src="https://cdnjs.cloudflare.com/ajax/libs/leaflet/1.9.4/leaflet.min.js"></script>
+<script>
+  const BLUE = "#1d4ed8";
+  const DAMAGE = {
+    destroyed: { label: "Destroyed", r: 10 },
+    severe:    { label: "Severe",    r: 9 },
+    moderate:  { label: "Moderate",  r: 8 },
+    minor:     { label: "Minor",     r: 7 },
+  };
+  const ASBESTOS = { high: "Asbestos likely", medium: "Asbestos possible", low: "No asbestos expected" };
+  const TYPES = { apartments: "Apartment block", house: "House", garage: "Garage", garages: "Garages", retail: "Shop",
+                  kindergarten: "Kindergarten", construction: "Construction site", ruins: "Ruins", roof: "Roof",
+                  pavilion: "Pavilion", yes: "Building" };
+
+  const state = { asb: "all", dmg: new Set(Object.keys(DAMAGE)) };
+  const fmt = n => Math.round(n).toLocaleString("en-US");
+  const esc = s => String(s).replace(/[&<>"']/g, c => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" }[c]));
+  const hasAsbestos = p => p.asbestos !== "low";
+  const title = p => p.name || `${TYPES[p.type] || "Building"} ${p.id}`;
+
+  const map = L.map("map", { zoomControl: true }).setView([50.037, 36.359], 15);
+  const OSM_ATTR = '&copy; <a href="https://www.openstreetmap.org/copyright">OpenStreetMap</a> contributors';
+  const basemaps = {
+    "OpenStreetMap": L.tileLayer("https://tile.openstreetmap.org/{z}/{x}/{y}.png", {
+      attribution: OSM_ATTR, maxZoom: 19,
+    }),
+    "Light grey": L.tileLayer("https://{s}.basemaps.cartocdn.com/light_all/{z}/{x}/{y}{r}.png", {
+      attribution: OSM_ATTR + ' &copy; <a href="https://carto.com/attributions">CARTO</a>', subdomains: "abcd", maxZoom: 20,
+    }),
+  };
+  basemaps["OpenStreetMap"].addTo(map);
+  L.control.layers(basemaps, null, { position: "topright", collapsed: false }).addTo(map);
+
+  let items = [];   // { p, marker }
+
+  fetch("layers/terrashield_buildings.geojson")
+    .then(r => { if (!r.ok) throw new Error(r.status); return r.json(); })
+    .then(init)
+    .catch(() => { document.getElementById("error").style.display = "block"; });
+
+  function init(fc) {
+    const buildings = fc.features.filter(f => f.properties.id);
+
+    // All buildings as quiet grey outlines, damaged ones a bit darker.
+    const outlines = L.geoJSON({ type: "FeatureCollection", features: buildings }, {
+      interactive: false,
+      style: f => f.properties.damage === "none"
+        ? { color: "#94a3b8", weight: 0.6, fillColor: "#cbd5e1", fillOpacity: 0.35 }
+        : { color: "#475569", weight: 1, fillColor: "#94a3b8", fillOpacity: 0.55 },
+    }).addTo(map);
+    map.fitBounds(outlines.getBounds(), { padding: [20, 20] });
+
+    // Blue point per damaged building: filled = asbestos likely/possible, ring = no asbestos expected.
+    items = buildings
+      .filter(f => f.properties.damage !== "none")
+      .map(f => {
+        const p = f.properties;
+        const marker = L.circleMarker([p.lat, p.lon], hasAsbestos(p)
+          ? { radius: DAMAGE[p.damage].r, color: "#fff", weight: 2, fillColor: BLUE, fillOpacity: 0.95 }
+          : { radius: DAMAGE[p.damage].r, color: BLUE, weight: 3, fillColor: "#fff", fillOpacity: 1 });
+        marker.bindPopup(popup(p), { maxWidth: 300 });
+        marker.bindTooltip(esc(title(p)), { direction: "top", offset: [0, -8] });
+        return { p, marker };
+      })
+      .sort((a, b) => b.p.debris_t - a.p.debris_t);
+
+    buildFilters();
+    render();
+  }
+
+  function popup(p) {
+    const asbClass = hasAsbestos(p) ? "tag-asb" : "tag-noasb";
+    const rows = [
+      ["Built", p.year ? `${p.year} (${p.age_class || p.year_source})` : "unknown"],
+      ["Floors", p.floors],
+      ["Footprint", `${fmt(p.footprint_m2)} m²`],
+      ["Debris", `${fmt(p.debris_t)} t`],
+      ["Truck trips", `${fmt(p.truck_trips)} (${p.destination === "storage" ? "sealed, to storage" : "to recycling"})`],
+      ["Nearest school / hospital", p.nearest_sensitive_m != null ? `${fmt(p.nearest_sensitive_m)} m` : "–"],
+    ];
+    return `<div class="pop">
+      <h3>${esc(title(p))}</h3>
+      <span class="tag tag-dmg">${DAMAGE[p.damage].label}</span><span class="tag ${asbClass}">${ASBESTOS[p.asbestos]}</span>
+      <table>${rows.map(([k, v]) => `<tr><td>${k}</td><td>${esc(v)}</td></tr>`).join("")}</table>
+      <div class="next">Next step: ${esc(p.next_step)}</div>
+    </div>`;
+  }
+
+  function buildFilters() {
+    document.querySelectorAll("#f-asb button").forEach(btn => btn.addEventListener("click", () => {
+      state.asb = btn.dataset.v;
+      document.querySelectorAll("#f-asb button").forEach(b => b.setAttribute("aria-pressed", b === btn));
+      render();
+    }));
+
+    const chips = document.getElementById("f-dmg");
+    for (const [key, d] of Object.entries(DAMAGE)) {
+      const n = items.filter(i => i.p.damage === key).length;
+      if (!n) continue;
+      const btn = document.createElement("button");
+      btn.className = "chip";
+      btn.setAttribute("aria-pressed", "true");
+      btn.textContent = `${d.label} · ${n}`;
+      btn.addEventListener("click", () => {
+        state.dmg.has(key) ? state.dmg.delete(key) : state.dmg.add(key);
+        btn.setAttribute("aria-pressed", state.dmg.has(key));
+        render();
+      });
+      chips.appendChild(btn);
+    }
+  }
+
+  function render() {
+    const byDamage = items.filter(i => state.dmg.has(i.p.damage));
+    document.getElementById("c-all").textContent = byDamage.length;
+    document.getElementById("c-with").textContent = byDamage.filter(i => hasAsbestos(i.p)).length;
+    document.getElementById("c-without").textContent = byDamage.filter(i => !hasAsbestos(i.p)).length;
+
+    const visible = byDamage.filter(i => state.asb === "all" || (state.asb === "with") === hasAsbestos(i.p));
+    items.forEach(i => visible.includes(i) ? i.marker.addTo(map) : i.marker.remove());
+
+    document.getElementById("s-count").textContent = fmt(visible.length);
+    document.getElementById("s-debris").textContent = fmt(visible.reduce((s, i) => s + i.p.debris_t, 0));
+    document.getElementById("s-trips").textContent = fmt(visible.reduce((s, i) => s + i.p.truck_trips, 0));
+
+    const list = document.getElementById("list");
+    list.innerHTML = visible.length ? "" : '<li class="empty">No buildings match these filters.</li>';
+    for (const i of visible) {
+      const li = document.createElement("li");
+      li.innerHTML = `<button>
+        <i class="${hasAsbestos(i.p) ? "dot-fill" : "dot-ring"}" style="display:inline-block;width:10px;height:10px;border-radius:50%;flex:none"></i>
+        <span><span class="name" style="display:block">${esc(title(i.p))}</span>
+        <span class="meta" style="display:block">${DAMAGE[i.p.damage].label} · ${ASBESTOS[i.p.asbestos]}</span></span>
+        <span class="t">${fmt(i.p.debris_t)} t</span></button>`;
+      li.firstElementChild.addEventListener("click", () => {
+        map.flyTo(i.marker.getLatLng(), 18, { duration: 0.6 });
+        map.once("moveend", () => i.marker.openPopup());
+      });
+      list.appendChild(li);
+    }
+  }
+</script>
+</body>
+</html>

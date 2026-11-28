@@ -2,3 +2,7 @@ duckdb
 requests
 rasterio
 pandas
+numpy
+scipy
+matplotlib
+shapely

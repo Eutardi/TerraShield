@@ -1,0 +1,18 @@
+# Render Blueprint: TerraShield web map + routing, as one free web service.
+# Setup: render.com -> New -> Blueprint -> connect this GitHub repo -> Apply. See README "Hosting on Render".
+# Render sets PORT; HOST=0.0.0.0 makes the server reachable from outside.
+services:
+  - type: web
+    name: terrashield
+    runtime: python
+    plan: free                       # sleeps after 15 min without visitors; the next visit waits ~1 min
+    region: frankfurt
+    branch: routing-web-app          # switch to main once routing-web-app is merged
+    autoDeploy: true                 # every push to that branch deploys again
+    # Only what the server needs (not the data-preparation packages from requirements.txt).
+    buildCommand: pip install numpy shapely pyproj httpx pyyaml
+    startCommand: python -m terrashield_routing serve
+    healthCheckPath: /api/health
+    envVars:
+      - key: HOST
+        value: 0.0.0.0

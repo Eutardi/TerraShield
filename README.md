@@ -149,7 +149,9 @@ is sent anywhere. A real version needs a backend that sends reports only to the 
 ## Routing
 
 `terrashield_routing/` plans routes on OpenStreetMap roads around the wind model's zones. Plain
-Python, no API key, works offline once the roads are downloaded.
+Python, no API key, works offline. Prototype area: Pivnichna Saltivka plus about 2.5 km on each side
+(`routing.yaml` → `routing_area`, ~7 × 7 km); the roads and schools/hospitals for it are in
+`layers/routing/`.
 
 - **Civilians** (foot, bike, car): red zones are blocked, orange and yellow are avoided where possible.
 - **Clearance trucks**: picks a storage site that keeps the distance rules (500 m to schools,
@@ -157,16 +159,16 @@ Python, no API key, works offline once the roads are downloaded.
   truck there. Trucks may cross red at a high cost.
 
 ```powershell
-python -m terrashield_routing setup    # once: downloads the Kharkiv roads and schools/hospitals from OSM (slow)
-python -m terrashield_routing serve    # web map + routing API, open http://localhost:8000
+python -m terrashield_routing serve            # web map + routing API, open http://localhost:8000
+python -m terrashield_routing setup --force    # only after changing routing_area: downloads roads + schools again
 ```
 
 `serve` replaces `python -m http.server`: it serves the web map and answers its routing requests
-(`/api/route`, `/api/clearance`, `/api/zones`; only on localhost). The zones come from the wind
+(`/api/route`, `/api/clearance`, `/api/zones`). Locally it is only reachable from your own computer. The zones come from the wind
 model's `wind_zones.geojson` of the day chosen in the day picker: air value ≥ 0.1 f/cc = red,
 0.01–0.1 = orange, the same limits as the map (`routing.yaml` → `zones.wind_cells`). All other
 settings (penalties, distance rules, road speeds) are in `routing.yaml`; values marked
-`PLACEHOLDER` are not decided by the team yet. Downloads and test data go to `data/routing/`.
+`PLACEHOLDER` are not decided by the team yet. Test data (mock zones and sites) is created in `data/routing/`.
 
 In Python, all points are `[lon, lat]`:
 
@@ -178,6 +180,18 @@ plan = plan_clearance("w89677381", zones="mock", sites="mock")    # sites="mock"
 ```
 
 Results never call a route "safe" (only "no modelled exposure") and say when test data is used.
+
+### Hosting on Render
+
+`render.yaml` describes the whole app (web map + routing) as one free Render web service.
+
+1. Sign in at [render.com](https://render.com) with GitHub.
+2. **New → Blueprint**, choose this repository, then **Apply**. Render installs the packages and starts
+   `python -m terrashield_routing serve`; after a few minutes the app runs at `https://terrashield-….onrender.com`.
+3. Every push to the branch in `render.yaml` deploys again.
+
+Free plan: the service sleeps after 15 minutes without visitors; the next visit takes about a minute.
+Open the link shortly before a demo.
 
 ## Data sources and licences
 

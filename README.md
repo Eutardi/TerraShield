@@ -126,15 +126,18 @@ directly does not work, the browser blocks loading the data):
 python -m http.server 8000      # then open http://localhost:8000
 ```
 
-- **Civilian tab**
-  - *Damage*: every damaged building as a blue point (filled = asbestos likely/possible,
-    ring = no asbestos expected), filters, list sorted by debris.
-  - *Help here*: a traffic light per damaged asbestos building and day, from the wind model
-    (highest air value within 30 m during 8–16 h): green below 0.01 f/cc (volunteers can sign up for
-    outdoor help around the building), orange 0.01–0.1, red above 0.1. Shows the next green day.  - *Report*: report damage at a place (map or GPS), with description and optional photo.
+- **Civilian tab** (no tonnages – those are for planners)
+  - *Help here* (start page): buildings with minor or moderate damage, each with a status ring from
+    the wind model (highest air value within 30 m during 8–16 h): green below 0.01 f/cc (help possible),
+    orange 0.01–0.1, red above 0.1, plus the fibre cloud on the map. Building details with volunteer
+    count, time slot and a safety checklist before signing up. A day picker in the header switches
+    between the demo days listed in `layers/wind/days.json`.
+  - *Report*: report damage at a place (map or GPS), with description and optional photo.
     Photos are shrunk and re-encoded, which removes their location metadata.
-- **Authorities tab**: coming soon (Galileo positioning by our team); shows a preview of the
-  reports and sign-ups.
+  - *My pass*: volunteer pass with XP (sign-up +10, help done +100, report +30), levels and badges.
+- **Authorities tab**: Galileo planning view coming soon; clearance estimate (tonnes, truck trips),
+  largest debris first, full damage overview with asbestos and damage filters, and a preview of
+  civilian reports and sign-ups.
 
 Demo only: sign-ups and reports are stored in the visitor's browser (localStorage), nothing
 is sent anywhere. A real version needs a backend that sends reports only to the authorities.

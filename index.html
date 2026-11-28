@@ -2,268 +2,577 @@
 <html lang="en">
 <head>
 <meta charset="utf-8">
-<meta name="viewport" content="width=device-width, initial-scale=1">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
 <title>TerraShield Damage Map</title>
+<link rel="icon" type="image/png" href="assets/logo.png">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700;800&display=swap" rel="stylesheet">
 <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/leaflet/1.9.4/leaflet.min.css">
 <style>
   :root {
-    --blue: #1d4ed8;
-    --blue-soft: #e0e7ff;
-    --ink: #0f172a;
-    --muted: #64748b;
-    --line: #e2e8f0;
-    --bg: #f1f5f9;
-    --panel: #ffffff;
-    --warn-bg: #fff7e6;
-    --warn-ink: #7a4b00;
-    --green: #16a34a;
-    --orange: #f59e0b;
-    --red: #dc2626;
+    --forest: #143d2e;
+    --forest-2: #1e5240;
+    --forest-ink: #0f2a20;
+    --mint: #eef5ef;
+    --mint-2: #e1eee4;
+    --mint-3: #cfe5d5;
+    --card: #ffffff;
+    --ink: #10251c;
+    --muted: #5d7167;
+    --line: #dde9e0;
+    --leaf: #86d39a;
+    --green: #2f9e57;
+    --orange: #ef9a3c;
+    --red: #dd5b52;
+    --blue: #2563eb;
+    --blue-soft: #e3ebfd;
     --purple: #7c3aed;
+    --radius: 18px;
+    --shadow: 0 6px 24px rgba(16, 37, 28, .10);
   }
   * { box-sizing: border-box; }
   html, body { margin: 0; height: 100%; }
   body {
-    background: var(--bg);
+    background: var(--mint);
     color: var(--ink);
-    font: 15px/1.45 system-ui, -apple-system, "Segoe UI", Roboto, sans-serif;
+    font: 15px/1.45 "Inter", system-ui, -apple-system, "Segoe UI", Roboto, sans-serif;
     display: grid;
-    grid-template-columns: 400px 1fr;
+    grid-template-columns: 440px 1fr;
     grid-template-rows: 100%;
+    -webkit-font-smoothing: antialiased;
   }
-  #panel { background: var(--panel); border-right: 1px solid var(--line); display: flex; flex-direction: column; min-height: 0; }
-  #scroll { overflow-y: auto; flex: 1; min-height: 0; }
-  #map { height: 100%; }
   [hidden] { display: none !important; }
+  button { font: inherit; color: inherit; }
+  svg.i { width: 18px; height: 18px; flex: none; stroke: currentColor; fill: none; stroke-width: 2; stroke-linecap: round; stroke-linejoin: round; }
 
-  header { padding: 18px 20px 10px; }
-  h1 { margin: 0; font-size: 20px; letter-spacing: -0.01em; }
-  .sub { margin: 2px 0 0; color: var(--muted); font-size: 13px; }
+  /* ------------------------------------------------ sidebar */
+  #panel { display: flex; flex-direction: column; min-height: 0; background: var(--mint); border-right: 1px solid var(--line); }
+  #scroll, #detail-body { overflow-y: auto; flex: 1; min-height: 0; padding: 0 20px 20px; }
+  #detail { display: flex; flex-direction: column; flex: 1; min-height: 0; }
+  header.top { display: flex; align-items: center; gap: 12px; padding: 20px 20px 6px; }
+  header.top img { width: 42px; height: 42px; object-fit: contain; }
+  .brand { font-size: 22px; font-weight: 800; letter-spacing: -0.02em; line-height: 1.1; }
+  .brand-sub { font-size: 12.5px; color: var(--muted); }
+  .pill { display: inline-flex; align-items: center; gap: 6px; padding: 4px 10px; border-radius: 999px;
+          background: var(--mint-2); color: var(--forest); font-size: 12px; font-weight: 600; white-space: nowrap; }
+  .pill::before { content: ""; width: 7px; height: 7px; border-radius: 50%; background: var(--green); }
+  .daypick { margin-left: auto; position: relative; }
+  .daypick .pill { border: 0; cursor: pointer; }
+  .daypick .pill:hover { background: var(--mint-3); }
+  .daypick .chev { font-size: 9px; opacity: .7; margin-left: 2px; }
+  #day-menu { position: absolute; right: 0; top: calc(100% + 8px); background: #fff; border-radius: 16px; box-shadow: var(--shadow);
+              padding: 6px; width: 270px; z-index: 1000; }
+  #day-menu .day-head { font-size: 11px; font-weight: 700; letter-spacing: .1em; text-transform: uppercase; color: var(--muted); padding: 8px 12px 4px; }
+  #day-menu button { width: 100%; text-align: left; border: 0; background: none; padding: 10px 12px; border-radius: 12px; cursor: pointer;
+                     display: flex; gap: 10px; align-items: flex-start; }
+  #day-menu button:hover { background: var(--mint); }
+  #day-menu button[aria-checked="true"] { background: var(--mint-2); }
+  #day-menu .ck { width: 14px; color: var(--green); font-weight: 800; flex: none; }
+  .headline { font-size: 26px; font-weight: 700; letter-spacing: -0.02em; margin: 10px 20px 14px; line-height: 1.15; }
 
-  .tabs { display: flex; border-bottom: 1px solid var(--line); padding: 0 12px; }
-  .tabs button {
-    flex: 1; border: 0; background: none; padding: 12px 8px; font: inherit; font-weight: 600; color: var(--muted);
-    border-bottom: 3px solid transparent; cursor: pointer;
-  }
-  .tabs button[aria-selected="true"] { color: var(--blue); border-bottom-color: var(--blue); }
+  .switch { display: flex; gap: 6px; margin: 0 20px 14px; }
+  .switch button { flex: 1; border: 0; padding: 11px 10px; border-radius: 14px; background: var(--mint-2); color: var(--muted);
+                   font-weight: 600; cursor: pointer; display: flex; align-items: center; justify-content: center; gap: 8px; }
+  .switch button[aria-selected="true"] { background: var(--forest); color: #fff; }
 
-  .warn { margin: 14px 20px; padding: 8px 12px; background: var(--warn-bg); color: var(--warn-ink); border-radius: 8px; font-size: 13px; }
-  .note { margin: 0 20px 14px; font-size: 13px; color: var(--muted); }
+  .modes { display: grid; grid-template-columns: repeat(3, 1fr); gap: 4px; background: var(--card); border-radius: 16px;
+           padding: 4px; margin-bottom: 16px; box-shadow: 0 1px 0 var(--line); }
+  .modes button { border: 0; background: none; padding: 9px 4px; border-radius: 12px; cursor: pointer; color: var(--muted);
+                  font-weight: 600; font-size: 12.5px; display: flex; flex-direction: column; align-items: center; gap: 3px; }
+  .modes button[aria-pressed="true"] { background: var(--mint-2); color: var(--forest); }
 
-  .stats { display: grid; grid-template-columns: repeat(3, 1fr); gap: 8px; margin: 0 20px 16px; }
-  .stat { background: var(--bg); border-radius: 10px; padding: 10px 12px; }
-  .stat b { display: block; font-size: 20px; font-variant-numeric: tabular-nums; }
-  .stat span { color: var(--muted); font-size: 12px; }
+  /* ------------------------------------------------ cards */
+  .hero { background: var(--forest); color: #fff; border-radius: var(--radius); padding: 18px 20px; margin-bottom: 14px; }
+  .eyebrow { font-size: 11px; font-weight: 700; letter-spacing: .12em; text-transform: uppercase; opacity: .75; }
+  .hero-main { display: flex; align-items: flex-end; gap: 14px; margin: 6px 0 4px; }
+  .big { font-size: 56px; font-weight: 700; line-height: 1; letter-spacing: -0.03em; color: var(--leaf); font-variant-numeric: tabular-nums; }
+  .hero-text { font-size: 13.5px; opacity: .9; padding-bottom: 6px; }
+  .hero-title { font-size: 22px; font-weight: 700; margin: 6px 0 6px; letter-spacing: -0.01em; line-height: 1.2; }
+  .hero-tag { display: inline-block; background: var(--leaf); color: var(--forest-ink); font-weight: 700; font-size: 12px;
+              padding: 3px 10px; border-radius: 999px; margin-bottom: 6px; }
+  .hero-row { display: flex; flex-wrap: wrap; gap: 8px 18px; border-top: 1px solid rgba(255,255,255,.14); margin-top: 12px; padding-top: 12px; font-size: 13.5px; }
+  .hero-row span { display: flex; align-items: center; gap: 7px; }
+  .hero-row b { font-variant-numeric: tabular-nums; }
 
-  .group { margin: 0 20px 14px; }
-  .label { font-size: 12px; font-weight: 600; color: var(--muted); text-transform: uppercase; letter-spacing: 0.04em; margin-bottom: 6px; }
+  .soft { background: var(--mint-2); border-radius: 16px; padding: 12px 14px; margin-bottom: 14px; display: flex; gap: 12px;
+          align-items: flex-start; font-size: 13px; color: var(--forest); }
+  .soft svg.i { margin-top: 1px; }
+  .soft b { display: block; font-size: 13.5px; margin-bottom: 1px; }
+  .soft.scen { background: #fdf3dc; color: #6b4a06; }
+  .soft.alert { background: #fde9e7; color: #7f1d1d; }
 
-  .seg { display: flex; background: var(--bg); border-radius: 10px; padding: 3px; gap: 3px; }
-  .seg button { flex: 1; border: 0; background: transparent; padding: 8px 6px; border-radius: 8px; font: inherit; font-size: 13px; color: var(--ink); cursor: pointer; }
-  .seg button[aria-pressed="true"] { background: var(--blue); color: #fff; font-weight: 600; }
-  .seg button small { opacity: 0.75; }
+  .card { background: var(--card); border-radius: var(--radius); padding: 6px 0; margin-bottom: 14px; box-shadow: 0 1px 0 var(--line); }
+  .card-head { display: flex; justify-content: space-between; align-items: baseline; gap: 10px; padding: 10px 16px 6px; }
+  .card-head h3 { margin: 0; font-size: 16px; font-weight: 700; letter-spacing: -0.01em; }
+  .card-head span { font-size: 12px; color: var(--muted); text-align: right; }
+  .card-body { padding: 4px 16px 12px; }
+  .label { font-size: 11px; font-weight: 700; color: var(--muted); text-transform: uppercase; letter-spacing: .1em; margin: 8px 0 6px; }
 
+  .seg { display: flex; background: var(--mint); border-radius: 12px; padding: 3px; gap: 3px; }
+  .seg button { flex: 1; border: 0; background: transparent; padding: 8px 6px; border-radius: 10px; font-size: 13px; cursor: pointer; color: var(--muted); font-weight: 500; }
+  .seg button[aria-pressed="true"] { background: var(--forest); color: #fff; font-weight: 600; }
+  .seg small { opacity: .7; }
   .chips { display: flex; flex-wrap: wrap; gap: 6px; }
-  .chip { border: 1px solid var(--line); background: #fff; border-radius: 999px; padding: 6px 12px; font: inherit; font-size: 13px; cursor: pointer; color: var(--ink); }
-  .chip[aria-pressed="true"] { border-color: var(--blue); background: var(--blue-soft); color: var(--blue); font-weight: 600; }
+  .chip { border: 1px solid var(--line); background: #fff; border-radius: 999px; padding: 6px 12px; font-size: 13px; cursor: pointer; color: var(--muted); }
+  .chip[aria-pressed="true"] { border-color: var(--forest); background: var(--forest); color: #fff; font-weight: 600; }
 
-  .legend { display: flex; gap: 14px; font-size: 13px; color: var(--muted); margin: 0 20px 12px; flex-wrap: wrap; }
-  .legend i { display: inline-block; width: 12px; height: 12px; border-radius: 50%; vertical-align: -1px; margin-right: 6px; }
-  .legend i.sq { border-radius: 3px; }
+  ul.list { list-style: none; margin: 0; padding: 0; }
+  ul.list li > button { width: 100%; text-align: left; border: 0; background: transparent; padding: 11px 16px; font: inherit;
+                        display: flex; gap: 12px; align-items: center; cursor: pointer; border-top: 1px solid var(--line); }
+  ul.list li:first-child > button { border-top: 0; }
+  ul.list li > button:hover, ul.list li > button:focus-visible { background: var(--mint); outline: none; }
+  .name { font-weight: 600; font-size: 14px; display: block; }
+  .meta { color: var(--muted); font-size: 12.5px; display: block; }
+  .t { margin-left: auto; font-variant-numeric: tabular-nums; font-size: 14px; font-weight: 600; white-space: nowrap; }
+  .t small { font-weight: 400; color: var(--muted); font-size: 11px; }
+  .empty { color: var(--muted); padding: 14px 16px; font-size: 13.5px; }
+  .thumb { width: 42px; height: 42px; object-fit: cover; border-radius: 10px; flex: none; }
+  .x { color: var(--muted); font-size: 20px; padding: 0 4px; line-height: 1; }
+  .x:hover { color: var(--red); }
+  .right { margin-left: auto; display: flex; align-items: center; gap: 6px; flex: none; }
+  .mini { background: var(--forest); color: #fff; font-size: 12px; font-weight: 600; padding: 6px 10px; border-radius: 10px; white-space: nowrap; }
+  .mini:hover { background: var(--forest-2); }
+  .dot { width: 12px; height: 12px; border-radius: 50%; flex: none; display: inline-block; }
   .dot-fill { background: var(--blue); box-shadow: 0 0 0 2px #fff, 0 0 0 3px var(--blue); }
   .dot-ring { background: #fff; border: 3px solid var(--blue); }
+  .ring { width: 16px; height: 16px; border-radius: 50%; flex: none; background: var(--blue); border: 4px solid var(--green); }
+  .status { font-size: 11.5px; font-weight: 700; padding: 3px 9px; border-radius: 999px; white-space: nowrap; }
+  .st-low, .st-done { background: #e3f4e8; color: #1d6b39; }
+  .st-mid { background: #fdf0dc; color: #8a5208; }
+  .st-high { background: #fde4e2; color: #8b1c16; }
 
-  ul.list { list-style: none; margin: 0; padding: 0 12px 12px; border-top: 1px solid var(--line); }
-  ul.list li > button, ul.list li > div {
-    width: 100%; text-align: left; border: 0; background: transparent; padding: 10px 8px; border-bottom: 1px solid var(--line);
-    font: inherit; display: flex; gap: 10px; align-items: center; color: var(--ink);
-  }
-  ul.list li > button { cursor: pointer; }
-  ul.list li > button:hover, ul.list li > button:focus-visible { background: var(--bg); outline: none; }
-  .name { font-weight: 600; font-size: 14px; display: block; }
-  .meta { color: var(--muted); font-size: 12px; display: block; }
-  .t { margin-left: auto; font-variant-numeric: tabular-nums; font-size: 13px; white-space: nowrap; }
-  .empty { color: var(--muted); padding: 14px 8px; font-size: 14px; }
-  .list-head { display: flex; justify-content: space-between; padding: 12px 20px 6px; font-size: 12px; color: var(--muted); }
-  .thumb { width: 44px; height: 44px; object-fit: cover; border-radius: 6px; flex: none; }
-  .x { margin-left: auto; border: 0; background: none; color: var(--muted); font-size: 18px; cursor: pointer; padding: 0 4px; }
-
-  form.card { margin: 0 20px 16px; display: grid; gap: 10px; }
-  form.card label { font-size: 13px; font-weight: 600; display: grid; gap: 4px; }
-  input, select, textarea { font: inherit; font-size: 14px; padding: 8px 10px; border: 1px solid var(--line); border-radius: 8px; background: #fff; color: var(--ink); width: 100%; }
-  textarea { min-height: 70px; resize: vertical; }
-  .btn { border: 0; background: var(--blue); color: #fff; font: inherit; font-weight: 600; padding: 10px 14px; border-radius: 10px; cursor: pointer; }
-  .btn.secondary { background: var(--blue-soft); color: var(--blue); }
-  .btn:disabled { opacity: 0.5; cursor: not-allowed; }
+  form.form { display: grid; gap: 12px; }
+  form.form > label { font-size: 13px; font-weight: 600; display: grid; gap: 5px; }
+  input, select, textarea { font: inherit; font-size: 14px; padding: 10px 12px; border: 1px solid var(--line); border-radius: 12px;
+                            background: #fff; color: var(--ink); width: 100%; }
+  input:focus, select:focus, textarea:focus { outline: 2px solid var(--leaf); border-color: transparent; }
+  textarea { min-height: 76px; resize: vertical; }
+  .opt { font-weight: 400; color: var(--muted); }
+  .check { display: flex !important; gap: 10px; align-items: flex-start; font-size: 13.5px; font-weight: 500 !important; cursor: pointer;
+           background: var(--mint); padding: 10px 12px; border-radius: 12px; }
+  .check input { width: 18px; height: 18px; margin: 1px 0 0; accent-color: var(--forest); flex: none; padding: 0; }
+  .btn { border: 0; background: var(--forest); color: #fff; font-weight: 600; padding: 12px 16px; border-radius: 14px; cursor: pointer;
+         display: inline-flex; align-items: center; justify-content: center; gap: 8px; }
+  .btn:hover { background: var(--forest-2); }
+  .btn.ghost { background: var(--mint-2); color: var(--forest); }
+  .btn.ghost:hover { background: var(--mint-3); }
+  .btn:disabled { opacity: .45; cursor: not-allowed; }
   .row { display: flex; gap: 8px; }
   .row .btn { flex: 1; }
-  .ok { color: var(--green); font-size: 13px; font-weight: 600; }
-  .loc { font-size: 13px; color: var(--muted); }
-  .warn.scen { background: #eef2ff; color: #312e81; margin-top: 0; }
-  .light { display: inline-block; width: 12px; height: 12px; border-radius: 50%; flex: none; }
-  .days { display: flex; gap: 4px; margin-top: 3px; }
-  .days span { font-size: 11px; padding: 1px 6px; border-radius: 999px; color: #fff; font-weight: 600; }
+  .loc { font-size: 12.5px; color: var(--muted); margin: 6px 0 0; }
+  .kv { width: 100%; border-collapse: collapse; font-size: 13.5px; }
+  .kv td { padding: 7px 0; border-top: 1px solid var(--line); }
+  .kv tr:first-child td { border-top: 0; }
+  .kv td:last-child { text-align: right; font-weight: 600; }
+  .todo { margin: 0; padding: 0; list-style: none; display: grid; gap: 8px; font-size: 13.5px; }
+  .todo li { display: flex; gap: 10px; align-items: flex-start; }
+  .todo li::before { content: "✓"; color: var(--green); font-weight: 800; }
+  .todo li.no::before { content: "✕"; color: var(--red); }
 
-  .soon { margin: 20px; padding: 24px 20px; border: 2px dashed var(--line); border-radius: 12px; text-align: center; }
-  .soon h2 { margin: 0 0 6px; font-size: 18px; }
-  .soon p { margin: 0; color: var(--muted); font-size: 14px; }
+  .detail-top { display: flex; align-items: center; gap: 12px; padding: 18px 20px 12px; }
+  .back { border: 0; background: var(--card); width: 40px; height: 40px; border-radius: 50%; cursor: pointer; display: grid; place-items: center;
+          box-shadow: 0 1px 0 var(--line); color: var(--forest); }
+  .back:hover { background: var(--mint-2); }
 
-  footer { padding: 10px 20px; border-top: 1px solid var(--line); font-size: 11px; color: var(--muted); }
+  /* volunteer pass */
+  .pass { background: linear-gradient(135deg, #143d2e 0%, #1e5240 55%, #2d6e55 100%); color: #fff; border-radius: 22px; padding: 18px 20px 20px;
+          margin-bottom: 14px; position: relative; overflow: hidden; box-shadow: var(--shadow); }
+  .pass::before { content: ""; position: absolute; right: -50px; top: -60px; width: 190px; height: 190px; border-radius: 50%; background: rgba(134,211,154,.13); }
+  .pass::after { content: ""; position: absolute; right: 40px; bottom: -70px; width: 140px; height: 140px; border-radius: 50%; background: rgba(255,255,255,.05); }
+  .pass > * { position: relative; z-index: 1; }
+  .pass-top { display: flex; align-items: center; gap: 10px; }
+  .pass-top img { width: 36px; height: 36px; object-fit: contain; }
+  .pass-top .no { margin-left: auto; font-size: 12px; opacity: .75; font-variant-numeric: tabular-nums; letter-spacing: .05em; }
+  .pass-name { font-size: 24px; font-weight: 700; margin: 16px 0 2px; letter-spacing: -0.01em; }
+  .pass-level { display: inline-flex; align-items: center; gap: 6px; background: rgba(255,255,255,.14); padding: 4px 10px; border-radius: 999px; font-size: 12.5px; font-weight: 600; }
+  .pass-xp { display: flex; justify-content: space-between; align-items: flex-end; margin-top: 16px; }
+  .pass-xp .xp { font-size: 34px; font-weight: 800; color: var(--leaf); line-height: 1; font-variant-numeric: tabular-nums; }
+  .pass-xp .xp small { font-size: 14px; font-weight: 600; opacity: .8; margin-left: 4px; }
+  .pass-xp .nxt { font-size: 12.5px; opacity: .8; text-align: right; }
+  .bar { height: 10px; background: rgba(255,255,255,.16); border-radius: 999px; margin-top: 10px; overflow: hidden; }
+  .bar i { display: block; height: 100%; background: var(--leaf); border-radius: 999px; transition: width .6s ease; }
+  .bar.lightbg { background: var(--mint-2); margin-top: 4px; }
+  .bar.lightbg i { background: var(--green); }
+  .stat3 { display: grid; grid-template-columns: repeat(3, 1fr); gap: 8px; margin-bottom: 14px; }
+  .stat3 div { background: var(--card); border-radius: 16px; padding: 12px 14px; box-shadow: 0 1px 0 var(--line); }
+  .stat3 b { display: block; font-size: 24px; font-variant-numeric: tabular-nums; letter-spacing: -0.02em; }
+  .stat3 span { font-size: 12px; color: var(--muted); }
+  .badges { display: grid; grid-template-columns: repeat(3, 1fr); gap: 8px; }
+  .badge-t { background: var(--mint); border-radius: 14px; padding: 12px 6px 10px; text-align: center; font-size: 12px; font-weight: 700; }
+  .badge-t .em { font-size: 26px; display: block; margin-bottom: 4px; }
+  .badge-t small { display: block; font-weight: 400; color: var(--muted); font-size: 11px; margin-top: 2px; line-height: 1.3; }
+  .badge-t.locked { opacity: .45; filter: grayscale(1); }
+  .xp-rules { display: grid; gap: 8px; font-size: 13.5px; }
+  .xp-rules div { display: flex; justify-content: space-between; }
+  .xp-rules b { color: var(--green); font-variant-numeric: tabular-nums; }
+  .xp-plus { color: var(--green); font-weight: 700; font-variant-numeric: tabular-nums; margin-left: auto; white-space: nowrap; }
+
+  .soon { text-align: center; padding: 28px 20px; }
+  .soon .badge { width: 54px; height: 54px; border-radius: 50%; background: rgba(255,255,255,.12); display: grid; place-items: center; margin: 0 auto 10px; }
+  .soon .badge svg.i { width: 26px; height: 26px; }
+  .soon h2 { margin: 0 0 4px; font-size: 22px; }
+  .soon p { margin: 0; opacity: .85; font-size: 14px; }
+
+  footer { padding: 12px 20px 16px; font-size: 11px; color: var(--muted); line-height: 1.5; }
   footer a { color: inherit; }
 
-  .pop h3 { margin: 0 0 2px; font-size: 15px; }
-  .pop .tag { display: inline-block; padding: 2px 8px; border-radius: 999px; font-size: 12px; font-weight: 600; margin: 4px 4px 8px 0; }
+  /* ------------------------------------------------ map and floating controls */
+  #mapwrap { position: relative; min-height: 0; }
+  #map { position: absolute; inset: 0; background: #e8efe9; }
+  .float { position: absolute; z-index: 500; }
+  #searchbox { top: 16px; left: 16px; width: min(380px, calc(100% - 96px)); }
+  .search { display: flex; align-items: center; gap: 10px; background: #fff; border-radius: 16px; padding: 0 14px; box-shadow: var(--shadow); }
+  .search input { border: 0; padding: 13px 0; background: transparent; }
+  .search input:focus { outline: none; }
+  .search svg.i { color: var(--muted); }
+  #search-results { list-style: none; margin: 6px 0 0; padding: 6px; background: #fff; border-radius: 16px; box-shadow: var(--shadow); }
+  #search-results button { width: 100%; text-align: left; border: 0; background: none; padding: 9px 10px; border-radius: 10px; cursor: pointer; }
+  #search-results button:hover, #search-results button:focus-visible { background: var(--mint); outline: none; }
+  #fab { top: 16px; right: 16px; display: grid; gap: 10px; }
+  .fab { width: 46px; height: 46px; border-radius: 50%; border: 0; background: #fff; box-shadow: var(--shadow); cursor: pointer;
+         display: grid; place-items: center; color: var(--forest); }
+  .fab:hover { background: var(--mint); }
+  .fab svg.i { width: 20px; height: 20px; }
+  #legend { left: 16px; bottom: 24px; background: #fff; border-radius: 16px; padding: 10px 14px; box-shadow: var(--shadow);
+            display: flex; flex-wrap: wrap; gap: 6px 16px; font-size: 12.5px; color: var(--muted); max-width: calc(100% - 90px); }
+  #legend span { display: inline-flex; align-items: center; gap: 7px; }
+  #legend .sq { width: 14px; height: 10px; border-radius: 3px; display: inline-block; }
+  .leaflet-control-zoom { border: 0 !important; box-shadow: var(--shadow) !important; border-radius: 14px !important; overflow: hidden; }
+  .leaflet-control-zoom a { width: 40px !important; height: 40px !important; line-height: 40px !important; color: var(--forest) !important; }
+
+  #toast { position: fixed; left: 50%; bottom: 28px; transform: translateX(-50%) translateY(20px); background: var(--forest); color: #fff;
+           padding: 12px 18px; border-radius: 14px; box-shadow: var(--shadow); font-size: 14px; font-weight: 500; opacity: 0;
+           transition: opacity .2s, transform .2s; z-index: 2000; pointer-events: none; max-width: calc(100% - 32px); }
+  #toast.show { opacity: 1; transform: translateX(-50%) translateY(0); }
+  #toast b { color: var(--leaf); }
+
+  /* popups */
+  .leaflet-popup-content-wrapper { border-radius: 16px; box-shadow: var(--shadow); }
+  .leaflet-popup-content { margin: 14px 16px; font: 14px/1.45 "Inter", system-ui, sans-serif; }
+  .pop h3 { margin: 0 0 4px; font-size: 15.5px; letter-spacing: -0.01em; }
+  .tag { display: inline-block; padding: 3px 9px; border-radius: 999px; font-size: 11.5px; font-weight: 700; margin: 2px 4px 8px 0; }
   .tag-dmg { background: var(--blue-soft); color: var(--blue); }
-  .tag-asb { background: #fde8e8; color: #9b1c1c; }
-  .tag-noasb, .tag-safe { background: #e6f4ea; color: #1e6b34; }
-  .tag-mid { background: #fff4d6; color: #7a4b00; }
-  .pop table { border-collapse: collapse; font-size: 13px; }
-  .pop td { padding: 2px 10px 2px 0; vertical-align: top; }
+  .tag-asb, .tag-high { background: #fde4e2; color: #8b1c16; }
+  .tag-noasb, .tag-low { background: #e3f4e8; color: #1d6b39; }
+  .tag-mid { background: #fdf0dc; color: #8a5208; }
+  .tag-none { background: var(--mint-2); color: var(--muted); }
+  .pop table { border-collapse: collapse; font-size: 13px; width: 100%; }
+  .pop td { padding: 3px 10px 3px 0; vertical-align: top; }
   .pop td:first-child { color: var(--muted); }
-  .pop .next { margin-top: 8px; font-weight: 600; }
-  .pop form { display: grid; gap: 6px; margin-top: 8px; }
-  .pop input { padding: 6px 8px; font-size: 13px; }
-  .pop .btn { padding: 8px 10px; font-size: 13px; }
-  .pop img { max-width: 220px; border-radius: 6px; display: block; margin-top: 6px; }
+  .pop .next { margin-top: 10px; padding: 8px 10px; background: var(--mint); border-radius: 10px; font-weight: 600; font-size: 13px; }
+  .pop img { max-width: 220px; border-radius: 10px; display: block; margin-top: 8px; }
+  .pop p { margin: 6px 0 0; font-size: 13px; }
 
-  #error { display: none; position: absolute; inset: 0; z-index: 1000; background: rgba(241,245,249,.95); padding: 40px; font-size: 15px; }
-  #error code { background: #fff; padding: 2px 6px; border-radius: 4px; }
+  #error { display: none; position: fixed; inset: 0; z-index: 3000; background: rgba(238,245,239,.97); padding: 40px; font-size: 15px; }
+  #error code { background: #fff; padding: 2px 6px; border-radius: 6px; }
 
-  @media (max-width: 760px) {
-    body { grid-template-columns: 100%; grid-template-rows: 50vh auto; height: auto; }
-    #map { grid-row: 1; height: 50vh; }
-    #panel { grid-row: 2; border-right: 0; border-top: 1px solid var(--line); }
-    #scroll { overflow: visible; }
-    header { padding: 14px 16px 8px; }
-    .warn, .stats, .group, .legend, .note, form.card { margin-left: 16px; margin-right: 16px; }
-    .list-head { padding-left: 16px; padding-right: 16px; }
+  /* ------------------------------------------------ mobile: map on top, sheet below, bottom navigation */
+  #bottomnav { display: none; }
+  @media (max-width: 820px) {
+    body { grid-template-columns: 100%; grid-template-rows: 52vh auto; height: auto; padding-bottom: 76px; }
+    #mapwrap { grid-row: 1; height: 52vh; }
+    #panel { grid-row: 2; border-right: 0; border-radius: 22px 22px 0 0; margin-top: -18px; position: relative; z-index: 600; }
+    #scroll, #detail-body { overflow: visible; padding: 0 16px 16px; }
+    header.top { padding: 18px 16px 4px; }
+    .headline { font-size: 23px; margin: 8px 16px 12px; }
+    .detail-top { padding: 16px 16px 10px; }
+    .switch, .modes { display: none; }
+    #legend { bottom: 30px; }
+    #bottomnav { display: grid; grid-template-columns: repeat(4, 1fr); position: fixed; left: 0; right: 0; bottom: 0; z-index: 1500;
+                 background: #fff; border-top: 1px solid var(--line); padding: 8px 4px calc(8px + env(safe-area-inset-bottom)); }
+    #bottomnav button { border: 0; background: none; display: grid; justify-items: center; gap: 4px; font-size: 11px; color: var(--muted);
+                        font-weight: 600; cursor: pointer; padding: 0; }
+    #bottomnav button span.ic { width: 48px; height: 30px; border-radius: 999px; display: grid; place-items: center; }
+    #bottomnav button[aria-pressed="true"] { color: var(--forest); }
+    #bottomnav button[aria-pressed="true"] span.ic { background: var(--mint-3); }
+    #toast { bottom: 92px; }
   }
 </style>
 </head>
 <body>
+  <!-- inline icon set -->
+  <svg width="0" height="0" style="position:absolute" aria-hidden="true">
+    <symbol id="i-map" viewBox="0 0 24 24"><path d="M9 4 3 6v14l6-2 6 2 6-2V4l-6 2-6-2Z"/><path d="M9 4v14M15 6v14"/></symbol>
+    <symbol id="i-hand" viewBox="0 0 24 24"><path d="M12 21s-7-4.4-7-10a4 4 0 0 1 7-2.6A4 4 0 0 1 19 11c0 5.6-7 10-7 10Z"/></symbol>
+    <symbol id="i-flag" viewBox="0 0 24 24"><path d="M5 21V4M5 4h11l-2 4 2 4H5"/></symbol>
+    <symbol id="i-shield" viewBox="0 0 24 24"><path d="M12 3 4 6v6c0 4.5 3.4 8.3 8 9 4.6-.7 8-4.5 8-9V6l-8-3Z"/></symbol>
+    <symbol id="i-search" viewBox="0 0 24 24"><circle cx="11" cy="11" r="7"/><path d="m20 20-3.5-3.5"/></symbol>
+    <symbol id="i-locate" viewBox="0 0 24 24"><circle cx="12" cy="12" r="4"/><path d="M12 2v3M12 19v3M2 12h3M19 12h3"/></symbol>
+    <symbol id="i-layers" viewBox="0 0 24 24"><path d="m12 3 9 5-9 5-9-5 9-5Z"/><path d="m3 13 9 5 9-5"/></symbol>
+    <symbol id="i-truck" viewBox="0 0 24 24"><path d="M3 6h11v10H3zM14 10h4l3 3v3h-7"/><circle cx="7" cy="17.5" r="1.8"/><circle cx="17" cy="17.5" r="1.8"/></symbol>
+    <symbol id="i-weight" viewBox="0 0 24 24"><path d="M6 8h12l2 12H4L6 8Z"/><circle cx="12" cy="5" r="2"/></symbol>
+    <symbol id="i-alert" viewBox="0 0 24 24"><path d="M12 3 2 20h20L12 3Z"/><path d="M12 10v4M12 17h.01"/></symbol>
+    <symbol id="i-pin" viewBox="0 0 24 24"><path d="M12 21s7-6.2 7-12a7 7 0 0 0-14 0c0 5.8 7 12 7 12Z"/><circle cx="12" cy="9" r="2.5"/></symbol>
+    <symbol id="i-gov" viewBox="0 0 24 24"><path d="M3 10 12 4l9 6M5 10v8M9 10v8M15 10v8M19 10v8M3 20h18"/></symbol>
+    <symbol id="i-sat" viewBox="0 0 24 24"><path d="m7 7 4 4M4 10l6-6 3 3-6 6-3-3ZM14 14l6-6M13 17a4 4 0 0 0 4-4M13 21a8 8 0 0 0 8-8"/></symbol>
+    <symbol id="i-back" viewBox="0 0 24 24"><path d="m15 18-6-6 6-6"/></symbol>
+    <symbol id="i-badge" viewBox="0 0 24 24"><rect x="4" y="3" width="16" height="18" rx="3"/><circle cx="12" cy="10" r="3"/><path d="M8 17c1-2 7-2 8 0"/></symbol>
+    <symbol id="i-clock" viewBox="0 0 24 24"><circle cx="12" cy="12" r="9"/><path d="M12 7v5l3 2"/></symbol>
+    <symbol id="i-floors" viewBox="0 0 24 24"><path d="M4 21V5l8-2 8 2v16M9 21v-4h6v4M8 8h2M14 8h2M8 12h2M14 12h2"/></symbol>
+  </svg>
+
   <aside id="panel">
-    <header>
-      <h1>TerraShield</h1>
-      <p class="sub">Safe debris clearance · Nord-Saltivka, Kharkiv</p>
+    <header class="top">
+      <img src="assets/logo.png" alt="TerraShield logo">
+      <div>
+        <div class="brand">TerraShield</div>
+        <div class="brand-sub">Nord-Saltivka · Kharkiv</div>
+      </div>
+      <div class="daypick">
+        <button class="pill" id="day-btn" aria-haspopup="menu" aria-expanded="false" title="Change the demo day">Demo data</button>
+        <div id="day-menu" role="menu" hidden></div>
+      </div>
     </header>
-    <nav class="tabs" role="tablist">
-      <button role="tab" data-tab="civil" aria-selected="true">Civilian</button>
-      <button role="tab" data-tab="gov" aria-selected="false">Authorities</button>
+    <div class="headline" id="headline">Clear debris safely.</div>
+
+    <nav class="switch" role="tablist">
+      <button role="tab" data-tab="civil" aria-selected="true"><svg class="i"><use href="#i-hand"/></svg>Civilian</button>
+      <button role="tab" data-tab="gov" aria-selected="false"><svg class="i"><use href="#i-gov"/></svg>Authorities</button>
     </nav>
 
-    <div id="scroll">
-      <!-- ============================== CIVILIAN ============================== -->
-      <section data-tab-panel="civil">
-        <div class="warn">Estimates, not measurements. Never touch debris unless the area is marked as safe and you have been briefed on site.</div>
-        <div class="warn scen" id="scenario" hidden></div>
+    <!-- detail view (replaces the list while open) -->
+    <div id="detail" hidden>
+      <div class="detail-top">
+        <button class="back" id="detail-back" aria-label="Back to the list"><svg class="i"><use href="#i-back"/></svg></button>
+        <div><div class="eyebrow" style="opacity:1;color:var(--muted)">Help here</div><div style="font-weight:600">Building details</div></div>
+      </div>
+      <div id="detail-body"></div>
+    </div>
 
-        <div class="group">
-          <div class="seg" id="mode">
-            <button data-v="damage" aria-pressed="true">Damage</button>
-            <button data-v="help" aria-pressed="false">Help here</button>
-            <button data-v="report" aria-pressed="false">Report</button>
+    <div id="scroll">
+      <div class="modes" id="modes">
+        <button data-view="help" aria-pressed="true"><svg class="i"><use href="#i-hand"/></svg>Help here</button>
+        <button data-view="report" aria-pressed="false"><svg class="i"><use href="#i-flag"/></svg>Report</button>
+        <button data-view="pass" aria-pressed="false"><svg class="i"><use href="#i-badge"/></svg>My pass</button>
+      </div>
+
+      <div class="soft scen" id="scenario" hidden></div>
+
+      <!-- ============================== HELP HERE ============================== -->
+      <section data-view-panel="help" hidden>
+        <div class="hero">
+          <div class="eyebrow">Volunteer today</div>
+          <div class="hero-main">
+            <div class="big" id="help-big">–</div>
+            <div class="hero-text"><span class="hero-tag">Help possible</span><br><span id="help-sub">places where you can help today.</span></div>
+          </div>
+          <div class="hero-row">
+            <span><svg class="i"><use href="#i-hand"/></svg><b id="help-people">–</b>&nbsp;volunteers signed up</span>
+            <span><svg class="i"><use href="#i-shield"/></svg>Outdoor help only – never on asbestos debris.</span>
           </div>
         </div>
 
-        <!-- ---- Damage ---- -->
-        <div data-mode-panel="damage">
-          <div class="stats">
-            <div class="stat"><b id="s-count">–</b><span>damaged buildings</span></div>
-            <div class="stat"><b id="s-debris">–</b><span>tonnes debris</span></div>
-            <div class="stat"><b id="s-trips">–</b><span>truck trips</span></div>
+        <div class="card">
+          <div class="card-head"><h3>Where you can help</h3><span id="help-count"></span></div>
+          <ul class="list" id="help-list"></ul>
+        </div>
+
+        <div class="card">
+          <div class="card-head"><h3>My sign-ups</h3><span id="su-count"></span></div>
+          <ul class="list" id="signups"></ul>
+        </div>
+      </section>
+
+      <!-- ============================== REPORT ============================== -->
+      <section data-view-panel="report" hidden>
+        <div class="hero">
+          <div class="eyebrow">Report damage · +30 XP</div>
+          <div class="hero-title">Help us keep the map accurate.</div>
+          <div class="hero-text" style="padding:0">Seen damage that is not on the map, or something that looks wrong? Tell us.</div>
+        </div>
+
+        <div class="soft alert"><svg class="i"><use href="#i-alert"/></svg>
+          <div><b>Only for the authorities</b>Reports are never published. Do not post photos of damaged places publicly – they can help the attacker. Location data is removed from photos.</div></div>
+
+        <div class="card">
+          <div class="card-body" style="padding-top:14px">
+            <form class="form" id="report-form">
+              <div>
+                <div class="row">
+                  <button type="button" class="btn ghost" id="pick"><svg class="i"><use href="#i-pin"/></svg>Pick on map</button>
+                  <button type="button" class="btn ghost" id="gps"><svg class="i"><use href="#i-locate"/></svg>My location</button>
+                </div>
+                <p class="loc" id="loc-text">No location chosen yet.</p>
+              </div>
+              <label>What did you see?
+                <select name="kind" required>
+                  <option value="">Choose…</option>
+                  <option value="destroyed">Destroyed</option>
+                  <option value="severe">Severely damaged</option>
+                  <option value="moderate">Moderately damaged</option>
+                  <option value="minor">Minor damage</option>
+                  <option value="not_damaged">Not damaged (map is wrong)</option>
+                  <option value="debris">Debris pile / dust</option>
+                </select>
+              </label>
+              <label>Description <span class="opt">(optional)</span>
+                <textarea name="text" maxlength="500" placeholder="e.g. roof collapsed, broken asbestos sheets on the ground"></textarea>
+              </label>
+              <label>Photo <span class="opt">(optional)</span>
+                <input type="file" name="photo" accept="image/*">
+              </label>
+              <button class="btn" type="submit" id="send" disabled>Send report</button>
+            </form>
           </div>
-          <div class="group">
+        </div>
+
+        <div class="card">
+          <div class="card-head"><h3>My reports</h3><span id="rp-count"></span></div>
+          <ul class="list" id="reports"></ul>
+        </div>
+      </section>
+
+      <!-- ============================== VOLUNTEER PASS ============================== -->
+      <section data-view-panel="pass" hidden>
+        <div class="pass">
+          <div class="pass-top">
+            <img src="assets/logo.png" alt="">
+            <div><div class="eyebrow" style="opacity:.85">TerraShield</div><div style="font-weight:700">Volunteer pass</div></div>
+            <div class="no" id="pass-no">–</div>
+          </div>
+          <div class="pass-name" id="pass-name">Your name</div>
+          <span class="pass-level" id="pass-level">Level 1 · Newcomer</span>
+          <div class="pass-xp">
+            <div class="xp" id="pass-xp">0<small>XP</small></div>
+            <div class="nxt" id="pass-next">150 XP to Level 2</div>
+          </div>
+          <div class="bar"><i id="pass-bar" style="width:0%"></i></div>
+        </div>
+
+        <div class="stat3">
+          <div><b id="ps-done">0</b><span>helps done</span></div>
+          <div><b id="ps-open">0</b><span>open sign-ups</span></div>
+          <div><b id="ps-rep">0</b><span>reports</span></div>
+        </div>
+
+        <div class="card">
+          <div class="card-head"><h3>Badges</h3><span id="badge-count"></span></div>
+          <div class="card-body"><div class="badges" id="badges"></div></div>
+        </div>
+
+        <div class="card">
+          <div class="card-head"><h3>How to earn XP</h3></div>
+          <div class="card-body">
+            <div class="xp-rules">
+              <div><span>Sign up to help</span><b>+10 XP</b></div>
+              <div><span>Help completed</span><b>+100 XP</b></div>
+              <div><span>Damage report</span><b>+30 XP</b></div>
+            </div>
+          </div>
+        </div>
+
+        <div class="card">
+          <div class="card-head"><h3>Activity</h3></div>
+          <ul class="list" id="xp-log"></ul>
+        </div>
+
+        <div class="card">
+          <div class="card-head"><h3>Name on your pass</h3></div>
+          <div class="card-body">
+            <form class="row" id="name-form">
+              <input name="name" id="name-input" maxlength="60" placeholder="Your name or group" style="flex:2">
+              <button class="btn" type="submit">Save</button>
+            </form>
+          </div>
+        </div>
+        <p style="font-size:12px;color:var(--muted);margin:0">Demo: you mark helps as done yourself. In the real version the site lead confirms each help on site.</p>
+      </section>
+
+      <!-- ============================== AUTHORITIES ============================== -->
+      <section data-view-panel="gov" hidden>
+        <div class="hero soon">
+          <div class="badge"><svg class="i"><use href="#i-sat"/></svg></div>
+          <h2>Coming soon</h2>
+          <p>Planning view for authorities with Galileo positioning, built by our team.</p>
+        </div>
+        <div class="card">
+          <div class="card-head"><h3>Clearance estimate</h3><span>all damaged buildings</span></div>
+          <div class="card-body">
+            <div class="stat3" style="margin:4px 0 0">
+              <div style="background:var(--mint);box-shadow:none"><b id="g-bld">–</b><span>buildings</span></div>
+              <div style="background:var(--mint);box-shadow:none"><b id="g-debris">–</b><span>tonnes debris</span></div>
+              <div style="background:var(--mint);box-shadow:none"><b id="g-trips">–</b><span>truck trips</span></div>
+            </div>
+          </div>
+        </div>
+        <div class="card">
+          <div class="card-head"><h3>Largest debris first</h3><span>tonnes</span></div>
+          <ul class="list" id="g-debris-list"></ul>
+        </div>
+
+        <div class="hero">
+          <div class="eyebrow">Damage overview</div>
+          <div class="hero-main">
+            <div class="big" id="s-count">–</div>
+            <div class="hero-text"><span class="hero-tag">UNOSAT · 24 Apr 2022</span><br>Damaged buildings matching the filter.</div>
+          </div>
+          <div class="hero-row" id="s-breakdown"></div>
+        </div>
+        <div class="card">
+          <div class="card-head"><h3>Filter</h3></div>
+          <div class="card-body">
             <div class="label">Asbestos</div>
             <div class="seg" id="f-asb">
               <button data-v="all" aria-pressed="true">All <small id="c-all"></small></button>
               <button data-v="with" aria-pressed="false">With asbestos <small id="c-with"></small></button>
               <button data-v="without" aria-pressed="false">Without <small id="c-without"></small></button>
             </div>
-          </div>
-          <div class="group">
-            <div class="label">Damage (UNOSAT, 24 Apr 2022)</div>
+            <div class="label" style="margin-top:14px">Damage</div>
             <div class="chips" id="f-dmg"></div>
           </div>
-          <div class="legend">
-            <span><i class="dot-fill"></i>Asbestos likely or possible</span>
-            <span><i class="dot-ring"></i>No asbestos expected</span>
-          </div>
-          <div class="list-head"><span>Building</span><span>Debris</span></div>
+        </div>
+        <div class="card">
+          <div class="card-head"><h3>Damaged buildings</h3><span>worst damage first</span></div>
           <ul class="list" id="list"></ul>
         </div>
-
-        <!-- ---- Help here ---- -->
-        <div data-mode-panel="help" hidden>
-          <p class="note">Sign up to help around buildings with minor or moderate damage. Help means outdoor work –
-            sorting, carrying, cleaning streets – never on the asbestos debris itself.</p>
-          <div class="list-head"><span>Where you can help</span><span id="help-count"></span></div>
-          <ul class="list" id="help-list"></ul>
-          <div class="list-head"><span>My sign-ups</span><span id="su-count"></span></div>
-          <ul class="list" id="signups"></ul>
+        <div class="card">
+          <div class="card-head"><h3>Civilian damage reports</h3><span id="g-rp-count"></span></div>
+          <ul class="list" id="g-reports"></ul>
         </div>
-
-        <!-- ---- Report ---- -->
-        <div data-mode-panel="report" hidden>
-          <p class="note">Seen damage that is not on the map, or something that looks wrong? Your report helps make the data more accurate.</p>
-          <div class="warn" style="margin-top:0">Reports go <b>only to the authorities</b> and are never published. Do not post photos of damaged places publicly: they can help the attacker. Location data is removed from photos.</div>
-          <form class="card" id="report-form">
-            <div>
-              <div class="row">
-                <button type="button" class="btn secondary" id="pick">Pick on map</button>
-                <button type="button" class="btn secondary" id="gps">Use my location</button>
-              </div>
-              <p class="loc" id="loc-text">No location chosen yet.</p>
-            </div>
-            <label>What did you see?
-              <select name="kind" required>
-                <option value="">Choose…</option>
-                <option value="destroyed">Destroyed</option>
-                <option value="severe">Severely damaged</option>
-                <option value="moderate">Moderately damaged</option>
-                <option value="minor">Minor damage</option>
-                <option value="not_damaged">Not damaged (map is wrong)</option>
-                <option value="debris">Debris pile / dust</option>
-              </select>
-            </label>
-            <label>Description (optional)
-              <textarea name="text" maxlength="500" placeholder="e.g. roof collapsed, broken asbestos sheets on the ground"></textarea>
-            </label>
-            <label>Photo (optional)
-              <input type="file" name="photo" accept="image/*">
-            </label>
-            <button class="btn" type="submit" id="send" disabled>Send report</button>
-            <p class="ok" id="sent" hidden>Thank you. Your report was saved for the authorities.</p>
-          </form>
-          <div class="list-head"><span>My reports</span><span id="rp-count"></span></div>
-          <ul class="list" id="reports"></ul>
+        <div class="card">
+          <div class="card-head"><h3>Volunteer sign-ups</h3><span id="g-su-count"></span></div>
+          <ul class="list" id="g-signups"></ul>
         </div>
-      </section>
-
-      <!-- ============================== AUTHORITIES ============================== -->
-      <section data-tab-panel="gov" hidden>
-        <div class="soon">
-          <h2>Coming soon</h2>
-          <p>Planning view for authorities with Galileo positioning, built by our team.</p>
-        </div>
-        <p class="note">Preview: what civilians have sent from this browser.</p>
-        <div class="list-head"><span>Civilian damage reports</span><span id="g-rp-count"></span></div>
-        <ul class="list" id="g-reports"></ul>
-        <div class="list-head"><span>Volunteer sign-ups</span><span id="g-su-count"></span></div>
-        <ul class="list" id="g-signups"></ul>
+        <p style="font-size:12px;color:var(--muted);margin:0">Preview of what civilians have sent from this browser.</p>
       </section>
     </div>
 
     <footer>
-      Demo: sign-ups and reports are stored only in this browser. ·
+      Demo: sign-ups, reports and your pass are stored only in this browser. Volunteer numbers are demo values.<br>
       Buildings © <a href="https://www.openstreetmap.org/copyright">OpenStreetMap contributors</a> (ODbL) ·
-      Damage: UNITAR-UNOSAT ·
-      Age &amp; height: Copernicus GHSL, EC JRC (CC BY 4.0) ·
-      Weather: <a href="https://open-meteo.com">Open-Meteo.com</a> (CC BY 4.0) ·
-      Map tiles © OpenStreetMap / CARTO
+      Damage: UNITAR-UNOSAT · Age &amp; height: Copernicus GHSL, EC JRC (CC BY 4.0) ·
+      Weather: <a href="https://open-meteo.com">Open-Meteo.com</a> (CC BY 4.0) · Map tiles © OpenStreetMap / CARTO
     </footer>
   </aside>
 
-  <main id="map"></main>
+  <main id="mapwrap">
+    <div id="map"></div>
+
+    <div class="float" id="searchbox">
+      <div class="search">
+        <svg class="i"><use href="#i-search"/></svg>
+        <input id="search" type="search" placeholder="Search street or building" autocomplete="off" aria-label="Search street or building">
+      </div>
+      <ul id="search-results" hidden></ul>
+    </div>
+
+    <div class="float" id="fab">
+      <button class="fab" id="btn-layers" title="Switch map style" aria-label="Switch map style"><svg class="i"><use href="#i-layers"/></svg></button>
+      <button class="fab" id="btn-locate" title="Show my location" aria-label="Show my location"><svg class="i"><use href="#i-locate"/></svg></button>
+    </div>
+
+    <div class="float" id="legend"></div>
+  </main>
+
+  <nav id="bottomnav">
+    <button data-view="help" aria-pressed="true"><span class="ic"><svg class="i"><use href="#i-hand"/></svg></span>Help</button>
+    <button data-view="report" aria-pressed="false"><span class="ic"><svg class="i"><use href="#i-flag"/></svg></span>Report</button>
+    <button data-view="pass" aria-pressed="false"><span class="ic"><svg class="i"><use href="#i-badge"/></svg></span>Pass</button>
+    <button data-view="gov" aria-pressed="false"><span class="ic"><svg class="i"><use href="#i-gov"/></svg></span>Authorities</button>
+  </nav>
+
+  <div id="toast" role="status" aria-live="polite"></div>
 
   <div id="error">
     <h2>Could not load the building layer</h2>
@@ -274,7 +583,7 @@
 <script src="https://cdnjs.cloudflare.com/ajax/libs/leaflet/1.9.4/leaflet.min.js"></script>
 <script>
   // ------------------------------------------------------------------ constants and helpers
-  const BLUE = "#1d4ed8", GREEN = "#16a34a", ORANGE = "#f59e0b", RED = "#dc2626", PURPLE = "#7c3aed";
+  const BLUE = "#2563eb", GREEN = "#2f9e57", ORANGE = "#ef9a3c", RED = "#dd5b52", PURPLE = "#7c3aed";
   const DAMAGE = {
     destroyed: { label: "Destroyed", r: 10 },
     severe:    { label: "Severe",    r: 9 },
@@ -287,13 +596,34 @@
                   pavilion: "Pavilion", yes: "Building" };
   const REPORT_KIND = { destroyed: "Destroyed", severe: "Severely damaged", moderate: "Moderately damaged", minor: "Minor damage",
                         not_damaged: "Not damaged (map is wrong)", debris: "Debris pile / dust" };
+  const HEADLINES = { help: "Lend a hand, safely.", report: "Seen something? Tell us.",
+                      pass: "Your volunteer pass.", gov: "Plan the clearance." };
   const LIMIT_LOW = 0.01, LIMIT_HIGH = 0.1;   // f/cc, threshold lines of the wind model
+  const SLOTS = ["Morning 9–12", "Afternoon 13–16"];
+
+  // Volunteer pass: XP and levels
+  const XP = { signup: 10, done: 100, report: 30 };
+  const LEVELS = [
+    { xp: 0, name: "Newcomer" }, { xp: 150, name: "Helper" }, { xp: 400, name: "Neighbourhood hero" },
+    { xp: 800, name: "Shield bearer" }, { xp: 1500, name: "Guardian of Saltivka" },
+  ];
+  const BADGES = [
+    { em: "🛡️", name: "Safety first", desc: "Took the safety pledge", test: s => s.signups >= 1 },
+    { em: "🤝", name: "First help", desc: "Completed 1 help", test: s => s.done >= 1 },
+    { em: "📍", name: "Eyes on the ground", desc: "Sent a damage report", test: s => s.reports >= 1 },
+    { em: "🧱", name: "Rebuilder", desc: "Completed 3 helps", test: s => s.done >= 3 },
+    { em: "⭐", name: "Reliable", desc: "Completed 5 helps", test: s => s.done >= 5 },
+    { em: "🏅", name: "Guardian", desc: "Reached the top level", test: s => s.xp >= LEVELS[LEVELS.length - 1].xp },
+  ];
 
   const fmt = n => Math.round(n).toLocaleString("en-US");
   const esc = s => String(s).replace(/[&<>"']/g, c => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" }[c]));
   const hasAsbestos = p => p.asbestos !== "low";
   const title = p => p.name || `${TYPES[p.type] || "Building"} ${p.id}`;
   const fmtDay = d => new Date(d + "T12:00:00").toLocaleDateString("en-GB", { day: "numeric", month: "short", year: "numeric" });
+  const shortDay = d => fmtDay(d).replace(/ \d{4}$/, "");
+  const fmtTime = t => new Date(t).toLocaleString("en-GB", { day: "numeric", month: "short", hour: "2-digit", minute: "2-digit" });
+  const isMobile = () => window.matchMedia("(max-width: 820px)").matches;
   const $ = id => document.getElementById(id);
 
   // Browser-only storage (demo). Every access is guarded: private windows can block it.
@@ -301,43 +631,119 @@
     get(key) { try { return JSON.parse(localStorage.getItem(key)) || []; } catch { return []; } },
     set(key, v) { try { localStorage.setItem(key, JSON.stringify(v)); return true; } catch { return false; } },
   };
+  function getProfile() {
+    try { const p = JSON.parse(localStorage.getItem("ts_profile")); if (p && p.passNo) return p; } catch {}
+    const p = { name: "", passNo: "TS-" + String(Math.floor(1000 + Math.random() * 9000)), created: new Date().toISOString() };
+    saveProfile(p);
+    return p;
+  }
+  function saveProfile(p) { try { localStorage.setItem("ts_profile", JSON.stringify(p)); } catch {} }
+
+  let toastTimer = null;
+  function toast(html) {
+    const t = $("toast");
+    t.innerHTML = html;
+    t.classList.add("show");
+    clearTimeout(toastTimer);
+    toastTimer = setTimeout(() => t.classList.remove("show"), 3000);
+  }
 
   // ------------------------------------------------------------------ map
-  const map = L.map("map", { zoomControl: true }).setView([50.037, 36.359], 15);
+  const map = L.map("map", { zoomControl: false }).setView([50.037, 36.359], 15);
+  L.control.zoom({ position: "bottomright" }).addTo(map);
   const OSM_ATTR = '&copy; <a href="https://www.openstreetmap.org/copyright">OpenStreetMap</a> contributors';
-  const basemaps = {
-    "OpenStreetMap": L.tileLayer("https://tile.openstreetmap.org/{z}/{x}/{y}.png", { attribution: OSM_ATTR, maxZoom: 19 }),
-    "Light grey": L.tileLayer("https://{s}.basemaps.cartocdn.com/light_all/{z}/{x}/{y}{r}.png", {
-      attribution: OSM_ATTR + ' &copy; <a href="https://carto.com/attributions">CARTO</a>', subdomains: "abcd", maxZoom: 20 }),
-  };
-  basemaps["OpenStreetMap"].addTo(map);
-  L.control.layers(basemaps, null, { position: "topright", collapsed: false }).addTo(map);
+  const basemaps = [
+    { name: "Street map", layer: L.tileLayer("https://tile.openstreetmap.org/{z}/{x}/{y}.png", { attribution: OSM_ATTR, maxZoom: 19 }) },
+    { name: "Light map", layer: L.tileLayer("https://{s}.basemaps.cartocdn.com/light_all/{z}/{x}/{y}{r}.png", {
+        attribution: OSM_ATTR + ' &copy; <a href="https://carto.com/attributions">CARTO</a>', subdomains: "abcd", maxZoom: 20 }) },
+  ];
+  let baseIdx = 0;
+  basemaps[0].layer.addTo(map);
+  $("btn-layers").addEventListener("click", () => {
+    map.removeLayer(basemaps[baseIdx].layer);
+    baseIdx = (baseIdx + 1) % basemaps.length;
+    basemaps[baseIdx].layer.addTo(map).bringToBack();
+    toast(basemaps[baseIdx].name);
+  });
 
   const canvas = L.canvas({ padding: 0.3 });
   const groups = {
-    damage: L.layerGroup(), zones: L.layerGroup(), lights: L.layerGroup(), scen: L.layerGroup(),
+    damage: L.layerGroup(), known: L.layerGroup(), zones: L.layerGroup(), lights: L.layerGroup(), scen: L.layerGroup(),
     signups: L.layerGroup(), reports: L.layerGroup(), pick: L.layerGroup(),
   };
+  const meLayer = L.layerGroup().addTo(map);
 
-  const state = { tab: "civil", mode: "damage", asb: "all", dmg: new Set(Object.keys(DAMAGE)), day: 0, pick: null };
-  let items = [], buildings = [], zones = null, zoneLayer = null;
+  const state = { view: "help", lastCivil: "help", asb: "all", dmg: new Set(Object.keys(DAMAGE)), day: 0, pick: null, detail: null };
+  let items = [], buildings = [], zones = null, zoneLayer = null, picking = false;
 
   // ------------------------------------------------------------------ load data
+  let days = null;   // demo days from layers/wind/days.json
   Promise.all([
     fetch("layers/terrashield_buildings.geojson").then(r => { if (!r.ok) throw new Error(r.status); return r.json(); }),
-    fetch("layers/wind/wind_zones.geojson").then(r => r.ok ? r.json() : null).catch(() => null),
-  ]).then(([fc, wz]) => { initBuildings(fc); initZones(wz); initReports(); renderSignups(); renderReports(); applyView(); })
-    .catch(() => { $("error").style.display = "block"; });
+    fetch("layers/wind/days.json").then(r => r.ok ? r.json() : null).catch(() => null),
+  ]).then(async ([fc, manifest]) => {
+    initBuildings(fc); initReports(); initSearch(); initPass();
+    renderSignups(); renderReports();
+    days = manifest && Array.isArray(manifest.days) && manifest.days.length ? manifest.days : null;
+    let saved = null;
+    try { saved = localStorage.getItem("ts_day"); } catch {}
+    const first = days ? (days.find(d => d.date === saved) || days.find(d => d.date === manifest.default) || days[0])
+                       : { path: "layers/wind/wind_zones.geojson" };
+    await loadDay(first);
+    setView("help");
+  }).catch(err => { console.error(err); $("error").style.display = "block"; });
+
+  // ------------------------------------------------------------------ demo day picker
+  async function loadDay(d) {
+    let wz = null;
+    try { const r = await fetch(d.path); if (r.ok) wz = await r.json(); } catch {}
+    closeDetail();
+    map.closePopup();
+    initZones(wz);
+    state.dayEntry = d;
+    if (d.date) {
+      $("day-btn").innerHTML = `Demo · ${esc(fmtDay(d.date))}<span class="chev">▼</span>`;
+      try { localStorage.setItem("ts_day", d.date); } catch {}
+    }
+    renderDayMenu();
+    $("scenario").hidden = !(state.view === "help" && zones && zones.metadata.scenario);
+    renderLegend();
+  }
+
+  function renderDayMenu() {
+    const menu = $("day-menu");
+    if (!days) { $("day-btn").style.cursor = "default"; return; }
+    menu.innerHTML = `<div class="day-head">Demo scenario day</div>` + days.map((d, i) =>
+      `<button role="menuitemradio" data-i="${i}" aria-checked="${state.dayEntry && state.dayEntry.date === d.date}">
+         <span class="ck">${state.dayEntry && state.dayEntry.date === d.date ? "✓" : ""}</span>
+         <span><span class="name">${esc(fmtDay(d.date))}</span><span class="meta">${esc(d.note || "")}</span></span></button>`).join("");
+    menu.querySelectorAll("button").forEach(b => b.addEventListener("click", async () => {
+      const d = days[+b.dataset.i];
+      menu.hidden = true; $("day-btn").setAttribute("aria-expanded", "false");
+      if (state.dayEntry && state.dayEntry.date === d.date) return;
+      await loadDay(d);
+      toast(`Showing ${esc(fmtDay(d.date))}${state.view === "help" ? "" : " · see “Help here”"}`);
+    }));
+  }
+  $("day-btn").addEventListener("click", () => {
+    if (!days) return;
+    const m = $("day-menu");
+    m.hidden = !m.hidden;
+    $("day-btn").setAttribute("aria-expanded", String(!m.hidden));
+  });
+  document.addEventListener("click", e => {
+    if (!e.target.closest(".daypick")) { $("day-menu").hidden = true; $("day-btn").setAttribute("aria-expanded", "false"); }
+  });
 
   function initBuildings(fc) {
     buildings = fc.features.filter(f => f.properties.id);
     const outlines = L.geoJSON({ type: "FeatureCollection", features: buildings }, {
       interactive: false,
       style: f => f.properties.damage === "none"
-        ? { color: "#94a3b8", weight: 0.6, fillColor: "#cbd5e1", fillOpacity: 0.35 }
-        : { color: "#475569", weight: 1, fillColor: "#94a3b8", fillOpacity: 0.55 },
+        ? { color: "#94a3a0", weight: 0.6, fillColor: "#cfd8d3", fillOpacity: 0.35 }
+        : { color: "#4b5d55", weight: 1, fillColor: "#98aaa1", fillOpacity: 0.55 },
     }).addTo(map);
-    map.fitBounds(outlines.getBounds(), { padding: [20, 20] });
+    map.fitBounds(outlines.getBounds(), { padding: [30, 30] });
 
     items = buildings
       .filter(f => f.properties.damage !== "none")
@@ -346,55 +752,158 @@
         const marker = L.circleMarker([p.lat, p.lon], hasAsbestos(p)
           ? { radius: DAMAGE[p.damage].r, color: "#fff", weight: 2, fillColor: BLUE, fillOpacity: 0.95 }
           : { radius: DAMAGE[p.damage].r, color: BLUE, weight: 3, fillColor: "#fff", fillOpacity: 1 });
-        marker.bindPopup(buildingPopup(p), { maxWidth: 300 });
+        marker.bindPopup(buildingPopup(p, true), { maxWidth: 300 });   // damage markers are shown in the authorities view
         marker.bindTooltip(esc(title(p)), { direction: "top", offset: [0, -8] });
         return { p, marker };
       })
-      .sort((a, b) => b.p.debris_t - a.p.debris_t);
+      .sort((a, b) => SEVERITY[a.p.damage] - SEVERITY[b.p.damage] || title(a.p).localeCompare(title(b.p)));
+
+    // Report view: already known damage as light grey points, so people report what is missing or wrong.
+    for (const { p } of items) {
+      L.circleMarker([p.lat, p.lon], { radius: 6, color: "#fff", weight: 2, fillColor: "#8a9a92", fillOpacity: 0.9 })
+        .bindTooltip(`<b>Already known</b> · ${esc(DAMAGE[p.damage].label)} damage<br>${esc(title(p))}`, { direction: "top", offset: [0, -6] })
+        .addTo(groups.known);
+    }
 
     buildDamageFilters();
     renderDamage();
+    renderGov();
   }
 
-  // ------------------------------------------------------------------ tabs and modes
-  document.querySelectorAll("[data-tab]").forEach(btn => btn.addEventListener("click", () => {
-    state.tab = btn.dataset.tab;
-    document.querySelectorAll("[data-tab]").forEach(b => b.setAttribute("aria-selected", b === btn));
-    document.querySelectorAll("[data-tab-panel]").forEach(p => p.hidden = p.dataset.tabPanel !== state.tab);
+  // ------------------------------------------------------------------ navigation
+  function setView(v) {
+    closeDetail();
+    state.view = v;
+    if (v !== "gov") state.lastCivil = v;
+    const civil = v !== "gov";
+    document.querySelectorAll("[data-tab]").forEach(b => b.setAttribute("aria-selected", (b.dataset.tab === "civil") === civil));
+    $("modes").hidden = !civil;
+    document.querySelectorAll("[data-view]").forEach(b => b.setAttribute("aria-pressed", b.dataset.view === v));
+    document.querySelectorAll("[data-view-panel]").forEach(p => p.hidden = p.dataset.viewPanel !== v);
+    $("scenario").hidden = !(v === "help" && zones && zones.metadata.scenario);
+    $("headline").textContent = HEADLINES[v];
+    if (v !== "report") picking = false;
+    if (v === "pass") renderPass();
+    map.closePopup();
+    $("scroll").scrollTop = 0;
     applyView();
-  }));
-  document.querySelectorAll("#mode button").forEach(btn => btn.addEventListener("click", () => {
-    state.mode = btn.dataset.v;
-    document.querySelectorAll("#mode button").forEach(b => b.setAttribute("aria-pressed", b === btn));
-    document.querySelectorAll("[data-mode-panel]").forEach(p => p.hidden = p.dataset.modePanel !== state.mode);
-    applyView();
-  }));
+  }
+  document.querySelectorAll("[data-tab]").forEach(b => b.addEventListener("click", () => setView(b.dataset.tab === "gov" ? "gov" : state.lastCivil)));
+  document.querySelectorAll("[data-view]").forEach(b => b.addEventListener("click", () => setView(b.dataset.view)));
 
   function applyView() {
     Object.values(groups).forEach(g => g.remove());
-    const show = state.tab === "gov" ? ["reports", "signups"]
-      : { damage: ["damage"], help: ["zones", "lights", "scen"], report: ["reports", "pick"] }[state.mode];
+    const show = { help: ["zones", "lights", "scen"], report: ["known", "reports", "pick"],
+                   pass: ["signups"], gov: ["damage", "reports", "signups"] }[state.view];
     show.forEach(k => groups[k].addTo(map));
-    map.getContainer().style.cursor = state.tab === "civil" && state.mode === "report" && picking ? "crosshair" : "";
+    map.getContainer().style.cursor = state.view === "report" && picking ? "crosshair" : "";
+    renderLegend();
   }
 
+  function renderLegend() {
+    const sq = c => `<i class="sq" style="background:${c}"></i>`;
+    $("legend").innerHTML = {
+      help: `<span><i class="ring" style="border-color:${GREEN}"></i>Help possible</span><span><i class="ring" style="border-color:${ORANGE}"></i>Not today</span>`
+          + `<span><i class="ring" style="border-color:${RED}"></i>No access</span>`
+          + (zones && zones.metadata.scenario ? `<span><i class="dot" style="background:${RED};box-shadow:0 0 0 2px #fff,0 0 0 3px ${RED}"></i>Collapsed today</span>` : "")
+          + `<span>${sq("rgba(239,154,60,.55)")}Fibre cloud</span>`,
+      report: `<span><i class="dot" style="background:#8a9a92;box-shadow:0 0 0 2px #fff,0 0 0 3px #8a9a92"></i>Already known damage</span>`
+            + `<span><i class="dot" style="background:${PURPLE}"></i>My reports</span><span>Report what is missing or wrong</span>`,
+      pass: `<span><i class="dot" style="background:${GREEN}"></i>Places you signed up for</span>`,
+      gov: `<span><i class="dot dot-fill"></i>Damaged, asbestos likely/possible</span><span><i class="dot dot-ring"></i>Damaged, no asbestos expected</span>`
+         + `<span><i class="dot" style="background:${PURPLE}"></i>Civilian reports</span><span><i class="dot" style="background:${GREEN}"></i>Volunteer sign-ups</span>`,
+    }[state.view];
+  }
+
+  // ------------------------------------------------------------------ search
+  function initSearch() {
+    const input = $("search"), out = $("search-results");
+    const index = buildings.map(f => ({ p: f.properties, label: title(f.properties), q: title(f.properties).toLowerCase() }));
+    const close = () => { out.hidden = true; out.innerHTML = ""; };
+    input.addEventListener("input", () => {
+      const q = input.value.trim().toLowerCase();
+      if (q.length < 2) return close();
+      const hits = index.filter(x => x.q.includes(q)).slice(0, 7);
+      out.innerHTML = hits.length ? "" : '<li class="empty" style="padding:8px 10px">No building found.</li>';
+      for (const h of hits) {
+        const li = document.createElement("li");
+        const d = h.p.damage !== "none" ? `${DAMAGE[h.p.damage].label} damage · ${ASBESTOS[h.p.asbestos]}` : "No damage recorded";
+        li.innerHTML = `<button><span class="name">${esc(h.label)}</span><span class="meta">${esc(d)}</span></button>`;
+        li.firstElementChild.addEventListener("click", () => {
+          close(); input.value = h.label; input.blur();
+          const l = lights.find(x => x.b.id === h.p.id);
+          if (state.view === "help" && l) return focusLight(l);
+          flyTo([h.p.lat, h.p.lon], () => L.popup({ maxWidth: 300 }).setLatLng([h.p.lat, h.p.lon]).setContent(buildingPopup(h.p, state.view === "gov")).openOn(map));
+        });
+        out.appendChild(li);
+      }
+      out.hidden = false;
+    });
+    input.addEventListener("keydown", e => {
+      if (e.key === "Escape") { close(); input.blur(); }
+      if (e.key === "Enter") { const b = out.querySelector("button"); if (b) b.click(); }
+    });
+    document.addEventListener("click", e => { if (!$("searchbox").contains(e.target)) close(); });
+  }
+
+  // ------------------------------------------------------------------ my location
+  $("btn-locate").addEventListener("click", () => {
+    if (!navigator.geolocation) return toast("Location is not available in this browser.");
+    toast("Finding your location…");
+    navigator.geolocation.getCurrentPosition(pos => {
+      const ll = L.latLng(pos.coords.latitude, pos.coords.longitude);
+      meLayer.clearLayers();
+      L.circle(ll, { radius: pos.coords.accuracy, color: BLUE, weight: 1, fillOpacity: 0.08 }).addTo(meLayer);
+      L.circleMarker(ll, { radius: 8, color: "#fff", weight: 3, fillColor: BLUE, fillOpacity: 1 }).bindTooltip("You are here").addTo(meLayer);
+      map.flyTo(ll, 17);
+    }, () => toast("Could not get your location."), { enableHighAccuracy: true, timeout: 10000 });
+  });
+
   // ------------------------------------------------------------------ Damage
-  function buildingPopup(p) {
+  const SEVERITY = { destroyed: 0, severe: 1, moderate: 2, minor: 3 };
+
+  // Civilian popup: damage class and asbestos only. gov=true adds the clearance planning numbers.
+  function buildingPopup(p, gov = false) {
+    if (p.damage === "none") {
+      return `<div class="pop"><h3>${esc(title(p))}</h3><span class="tag tag-none">No damage recorded</span>
+        <table><tr><td>Built</td><td>${esc(p.year || "unknown")}</td></tr><tr><td>Floors</td><td>${esc(p.floors)}</td></tr></table></div>`;
+    }
     const asbClass = hasAsbestos(p) ? "tag-asb" : "tag-noasb";
     const rows = [
       ["Built", p.year ? `${p.year} (${p.age_class || p.year_source})` : "unknown"],
       ["Floors", p.floors],
+    ];
+    if (gov) rows.push(
       ["Footprint", `${fmt(p.footprint_m2)} m²`],
       ["Debris", `${fmt(p.debris_t)} t`],
       ["Truck trips", `${fmt(p.truck_trips)} (${p.destination === "storage" ? "sealed, to storage" : "to recycling"})`],
-      ["Nearest school / hospital", p.nearest_sensitive_m != null ? `${fmt(p.nearest_sensitive_m)} m` : "–"],
-    ];
+      ["Priority", p.priority ? `${p.priority} (rank ${p.priority_rank})` : "–"],
+      ["Nearest school / hospital", p.nearest_sensitive_m != null ? `${fmt(p.nearest_sensitive_m)} m` : "–"]);
     return `<div class="pop">
       <h3>${esc(title(p))}</h3>
-      <span class="tag tag-dmg">${DAMAGE[p.damage].label}</span><span class="tag ${asbClass}">${ASBESTOS[p.asbestos]}</span>
+      <span class="tag tag-dmg">${DAMAGE[p.damage].label} damage</span><span class="tag ${asbClass}">${ASBESTOS[p.asbestos]}</span>
       <table>${rows.map(([k, v]) => `<tr><td>${k}</td><td>${esc(v)}</td></tr>`).join("")}</table>
-      <div class="next">Next step: ${esc(p.next_step)}</div>
+      ${gov ? `<div class="next">Next step: ${esc(p.next_step)}</div>`
+            : `<p style="color:var(--muted);font-size:12px">Keep a safe distance. Do not enter or touch debris.</p>`}
     </div>`;
+  }
+
+  function renderGov() {
+    const all = items.map(i => i.p);
+    $("g-bld").textContent = fmt(all.length);
+    $("g-debris").textContent = fmt(all.reduce((s, p) => s + p.debris_t, 0));
+    $("g-trips").textContent = fmt(all.reduce((s, p) => s + p.truck_trips, 0));
+    const ul = $("g-debris-list");
+    ul.innerHTML = "";
+    for (const p of [...all].sort((a, b) => b.debris_t - a.debris_t).slice(0, 10)) {
+      const li = document.createElement("li");
+      li.innerHTML = `<button><i class="dot ${hasAsbestos(p) ? "dot-fill" : "dot-ring"}"></i>
+        <span><span class="name">${esc(title(p))}</span><span class="meta">${DAMAGE[p.damage].label} · ${fmt(p.truck_trips)} trips · ${esc(p.next_step)}</span></span>
+        <span class="t">${fmt(p.debris_t)} <small>t</small></span></button>`;
+      li.firstElementChild.addEventListener("click", () =>
+        flyTo([p.lat, p.lon], () => L.popup({ maxWidth: 300 }).setLatLng([p.lat, p.lon]).setContent(buildingPopup(p, true)).openOn(map)));
+      ul.appendChild(li);
+    }
   }
 
   function buildDamageFilters() {
@@ -431,18 +940,19 @@
     visible.forEach(i => groups.damage.addLayer(i.marker));
 
     $("s-count").textContent = fmt(visible.length);
-    $("s-debris").textContent = fmt(visible.reduce((s, i) => s + i.p.debris_t, 0));
-    $("s-trips").textContent = fmt(visible.reduce((s, i) => s + i.p.truck_trips, 0));
+    $("s-breakdown").innerHTML = Object.entries(DAMAGE)
+      .map(([k, d]) => [d.label, visible.filter(i => i.p.damage === k).length])
+      .filter(([, n]) => n).map(([lab, n]) => `<span><b>${n}</b>&nbsp;${lab.toLowerCase()}</span>`).join("");
 
     const list = $("list");
     list.innerHTML = visible.length ? "" : '<li class="empty">No buildings match these filters.</li>';
     for (const i of visible) {
       const li = document.createElement("li");
       li.innerHTML = `<button>
-        <i class="${hasAsbestos(i.p) ? "dot-fill" : "dot-ring"}" style="display:inline-block;width:10px;height:10px;border-radius:50%;flex:none"></i>
+        <i class="dot ${hasAsbestos(i.p) ? "dot-fill" : "dot-ring"}"></i>
         <span><span class="name">${esc(title(i.p))}</span>
-        <span class="meta">${DAMAGE[i.p.damage].label} · ${ASBESTOS[i.p.asbestos]}</span></span>
-        <span class="t">${fmt(i.p.debris_t)} t</span></button>`;
+        <span class="meta">${ASBESTOS[i.p.asbestos]}</span></span>
+        <span class="right"><span class="tag tag-dmg" style="margin:0">${DAMAGE[i.p.damage].label}</span></span></button>`;
       li.firstElementChild.addEventListener("click", () => flyTo(i.marker.getLatLng(), () => i.marker.openPopup()));
       list.appendChild(li);
     }
@@ -451,16 +961,16 @@
   function flyTo(latlng, then) {
     map.flyTo(latlng, 18, { duration: 0.6 });
     if (then) map.once("moveend", then);
+    if (isMobile()) window.scrollTo({ top: 0, behavior: "smooth" });
   }
 
-  // ------------------------------------------------------------------ Help here (wind model zones)
+  // ------------------------------------------------------------------ Help here (wind model)
   function zoneLevel(v) { return v == null ? null : v >= LIMIT_HIGH ? "high" : v >= LIMIT_LOW ? "mid" : "low"; }
   const LIGHT = { low: GREEN, mid: ORANGE, high: RED };
   const LIGHT_TXT = { low: "Help possible", mid: "Not today", high: "No access" };
-  const LIGHT_TAG = { low: "tag-safe", mid: "tag-mid", high: "tag-asb" };
   let lights = [];   // { b: model values, p: building properties, marker }
 
-  // Background: only the fibre cloud (orange/red), no green carpet.
+  // Background: only the fibre cloud (orange/red).
   function zoneStyle(f) {
     const lvl = zoneLevel(f.properties[`air_d${state.day + 1}`]);
     return lvl === "high" ? { stroke: false, fillColor: RED, fillOpacity: 0.45 }
@@ -469,30 +979,31 @@
   }
 
   function initZones(wz) {
+    // Reset everything from a previously loaded day.
+    groups.zones.clearLayers(); groups.lights.clearLayers(); groups.scen.clearLayers();
+    lights = []; zones = null; zoneLayer = null;
+    $("scenario").innerHTML = "";
     if (!wz) {
-      $("help-list").innerHTML = '<li class="empty">No wind model results yet (layers/wind/wind_zones.geojson).</li>';
+      $("help-list").innerHTML = '<li class="empty">No air check available yet.</li>';
+      $("help-big").textContent = "–"; $("help-count").textContent = "";
       return;
     }
     zones = wz;
-
     zoneLayer = L.geoJSON(wz, { renderer: canvas, interactive: false, style: zoneStyle });
     groups.zones.addLayer(zoneLayer);
 
-    // One traffic light per damaged building with asbestos (value = highest air value in the ring around it).
-    // In a demo scenario only the scenario building counts as damaged.
     const byId = Object.fromEntries(buildings.map(f => [f.properties.id, f.properties]));
     const scen = wz.metadata.scenario;
     if (scen) {
       const sp = byId[scen.building_id];
-      $("scenario").hidden = false;
-      $("scenario").innerHTML = `<b>Demo scenario (hypothetical):</b> ${esc(sp ? title(sp) : scen.building_id)} collapsed today and
-        releases ${scen.emission_factor}× more asbestos fibres than the model's normal rate. It is the only fibre source in this run.
-        Weather: ${esc(fmtDay(wz.metadata.days[0]))} (Open-Meteo).`;
+      $("scenario").innerHTML = `<svg class="i"><use href="#i-alert"/></svg><div><b>Demo scenario (hypothetical)</b>
+        ${esc(sp ? title(sp) : scen.building_id)} collapsed today and releases a lot of asbestos dust. Keep away from the red marker
+        and the orange fibre cloud.</div>`;
       if (sp) {
         L.circleMarker([sp.lat, sp.lon], { radius: 13, color: "#fff", weight: 3, fillColor: RED, fillOpacity: 1 })
           .bindTooltip("Collapsed today – no access", { direction: "top", offset: [0, -12] })
-          .bindPopup(`<div class="pop"><h3>${esc(title(sp))}</h3><span class="tag tag-asb">Collapsed today (demo) – no access</span>
-            <p style="margin:4px 0 0;font-size:13px">Fresh asbestos dust. Only trained crews with protective equipment.</p></div>`)
+          .bindPopup(`<div class="pop"><h3>${esc(title(sp))}</h3><span class="tag tag-high">Collapsed today (demo) – no access</span>
+            <p>Fresh asbestos dust. Only trained crews with protective equipment.</p></div>`)
           .addTo(groups.scen);
       }
     }
@@ -504,7 +1015,7 @@
       const l = { b, p, name: p ? title(p) : b.name };
       l.marker = L.circleMarker(ll, { radius: 8, color: GREEN, weight: 4, fillColor: BLUE, fillOpacity: 0.95 });
       l.marker.bindTooltip(esc(l.name), { direction: "top", offset: [0, -10] });
-      l.marker.on("click", () => openLight(l));
+      l.marker.on("click", () => openDetail(l));
       groups.lights.addLayer(l.marker);
       return l;
     });
@@ -516,89 +1027,259 @@
     for (let d = state.day; d < zones.metadata.days.length; d++) if (levelOn(l, d) === "low") return d;
     return null;
   }
+  const openSignupFor = bid => store.get("ts_signups").find(s => s.bid === bid && !s.done);
+
+  // Volunteers per building. Demo: a fixed number of other volunteers (0–6, from the building id)
+  // plus your own open sign-ups from this browser. A real version would read these from a backend.
+  const CAPACITY = 10;
+  function demoOthers(id) { let h = 0; for (const c of id) h = (h * 31 + c.charCodeAt(0)) >>> 0; return h % 7; }
+  function volunteers(l) {
+    if (levelOn(l, state.day) !== "low") return 0;
+    return Math.min(CAPACITY, demoOthers(l.b.id) + store.get("ts_signups").filter(s => s.bid === l.b.id && !s.done).length);
+  }
 
   function renderLights() {
     const order = { low: 0, mid: 1, high: 2 };
-    lights.forEach(l => l.marker.setStyle({ color: LIGHT[levelOn(l, state.day)] }));
+    lights.forEach(l => l.marker.setStyle({ color: LIGHT[levelOn(l, state.day)], radius: state.detail === l ? 12 : 8 }));
     const sorted = [...lights].sort((a, b) => order[levelOn(a, state.day)] - order[levelOn(b, state.day)] || a.name.localeCompare(b.name));
     const ul = $("help-list");
-    ul.innerHTML = sorted.length ? "" : '<li class="empty">No buildings in the model run.</li>';
+    ul.innerHTML = sorted.length ? "" : '<li class="empty">No buildings to help at right now.</li>';
     for (const l of sorted) {
-      const lvl = levelOn(l, state.day), ng = nextGreen(l);
-      const hint = lvl === "low" ? "Help possible today"
-        : ng != null ? `Not today · possible from ${fmtDay(zones.metadata.days[ng]).replace(/ \d{4}$/, "")}` : "Not possible in the model period";
+      const lvl = levelOn(l, state.day), ng = nextGreen(l), mine = openSignupFor(l.b.id);
+      const n = volunteers(l), full = lvl === "low" && n >= CAPACITY && !mine;
+      const hint = (l.p ? `${DAMAGE[l.p.damage].label} damage` : "") + (lvl === "low" ? ` · 👥 ${n}/${CAPACITY} volunteers` : "");
+      const badge = mine ? "Signed up ✓" : full ? "Full" : lvl === "low" ? "Help possible" : ng != null ? `From ${shortDay(zones.metadata.days[ng])}` : LIGHT_TXT[lvl];
       const li = document.createElement("li");
-      li.innerHTML = `<button><span class="light" style="background:${LIGHT[lvl]}"></span>
-        <span><span class="name">${esc(l.name)}</span><span class="meta">${esc(hint)}</span></span></button>`;
-      li.firstElementChild.addEventListener("click", () => flyTo(l.marker.getLatLng(), () => openLight(l)));
+      li.innerHTML = `<button><span class="ring" style="border-color:${LIGHT[lvl]}"></span>
+        <span><span class="name">${esc(l.name)}</span><span class="meta">${esc(hint)}</span></span>
+        <span class="right"><span class="status st-${mine ? "done" : full ? "mid" : lvl}">${esc(badge)}</span></span></button>`;
+      li.firstElementChild.addEventListener("click", () => focusLight(l));
       ul.appendChild(li);
     }
     const green = lights.filter(l => levelOn(l, state.day) === "low").length;
-    $("help-count").textContent = lights.length ? `${green} of ${lights.length} possible` : "";
+    $("help-big").textContent = lights.length ? green : "–";
+    $("help-people").textContent = lights.length ? lights.reduce((s, l) => s + volunteers(l), 0) : "–";
+    $("help-sub").textContent = green === 1 ? "place where you can help today." : "places where you can help today.";
+    $("help-count").textContent = lights.length ? `${green} of ${lights.length} open` : "";
   }
 
-  function openLight(l) {
-    const day = zones.metadata.days[state.day], lvl = levelOn(l, state.day), v = l.b.air_ring[state.day], ng = nextGreen(l);
-    const div = document.createElement("div");
-    div.className = "pop";
-    const p = l.p || {};
-    div.innerHTML = `<h3>${esc(l.name)}</h3>
-      <span class="tag ${LIGHT_TAG[lvl]}">${LIGHT_TXT[lvl]} on ${fmtDay(day)}</span>
-      ${p.damage ? `<span class="tag tag-dmg">${DAMAGE[p.damage].label}</span>` : ""}
-      ${lvl === "low" ? `<p style="margin:8px 0 0;font-size:12px">Outdoor help around the building only. Do not touch the debris pile: ${esc(ASBESTOS[l.b.asbestos] || "asbestos possible")}.</p>
-        <form>
-          <input name="name" placeholder="Your name or group" required maxlength="80">
-          <input name="contact" placeholder="Phone or Signal (optional)" maxlength="80">
-          <button class="btn" type="submit">Sign up to help on ${fmtDay(day).replace(/ \d{4}$/, "")}</button>
-        </form>`
-      : `<p style="margin:8px 0 0;font-size:13px">${ng != null ? `Too many fibres in the air on this day. Next possible day: <b>${fmtDay(zones.metadata.days[ng])}</b>.` : "Too many fibres in the air on all modelled days."}</p>`}`;
-    const form = div.querySelector("form");
-    if (form) form.addEventListener("submit", e => {
-      e.preventDefault();
-      const fd = new FormData(form), ll = l.marker.getLatLng();
-      const list = store.get("ts_signups");
-      list.push({ id: Date.now(), bid: l.b.id, place: l.name, lat: ll.lat, lon: ll.lng, day, value: v,
-                  name: fd.get("name").trim(), contact: fd.get("contact").trim(), created: new Date().toISOString() });
-      if (!store.set("ts_signups", list)) { alert("Could not save: browser storage is blocked or full."); return; }
-      map.closePopup();
-      renderSignups();
-    });
-    L.popup({ maxWidth: 280 }).setLatLng(l.marker.getLatLng()).setContent(div).openOn(map);
+  function focusLight(l) {
+    map.flyTo(l.marker.getLatLng(), 18, { duration: 0.6 });
+    openDetail(l);
   }
+
+  // ---- building detail + sign-up (in the sidebar)
+  function openDetail(l) {
+    if (state.view !== "help") setView("help");
+    state.detail = l;
+    const lvl = levelOn(l, state.day), ng = nextGreen(l), p = l.p || {}, prof = getProfile(), mine = openSignupFor(l.b.id);
+    const tagBg = { low: "var(--leaf)", mid: "#f6c27a", high: "#f2a19b" }[lvl];
+    const facts = [
+      p.floors ? `<span><svg class="i"><use href="#i-floors"/></svg>${esc(p.floors)} floors</span>` : "",
+      p.year ? `<span><svg class="i"><use href="#i-clock"/></svg>Built ~${esc(p.year)}</span>` : "",
+      p.asbestos ? `<span><svg class="i"><use href="#i-alert"/></svg>${esc(ASBESTOS[p.asbestos])}</span>` : "",
+    ].join("");
+    const n = volunteers(l), left = CAPACITY - n;
+    const crew = lvl === "low" ? `<div class="card"><div class="card-head"><h3>Volunteers</h3><span>${n} of ${CAPACITY} signed up</span></div>
+      <div class="card-body"><div class="bar lightbg"><i style="width:${n / CAPACITY * 100}%"></i></div>
+      <p class="meta" style="margin:6px 0 0">${left > 0 ? `${left} ${left === 1 ? "spot" : "spots"} left` : "This place is full."}</p></div></div>` : "";
+    let action;
+    if (mine) {
+      action = `<div class="soft"><svg class="i"><use href="#i-hand"/></svg><div><b>You are signed up</b>${esc(mine.slot || "")} · as ${esc(mine.name)}.
+        After helping, mark it as done in “My sign-ups” to get <b style="display:inline">+${XP.done} XP</b>.</div></div>`;
+    } else if (lvl === "low" && left <= 0) {
+      action = `<div class="soft"><svg class="i"><use href="#i-hand"/></svg><div><b>This place is full</b>Thank you! Please choose another building with a green ring.</div></div>`;
+    } else if (lvl === "low") {
+      action = `<div class="card"><div class="card-head"><h3>Sign up to help</h3><span>+${XP.signup} XP now · +${XP.done} XP when done</span></div>
+        <div class="card-body"><form class="form" id="su-form">
+          <div><div class="label" style="margin-top:0">When</div>
+            <div class="seg" id="su-slot">${SLOTS.map((s, i) => `<button type="button" data-v="${s}" aria-pressed="${i === 0}">${s}</button>`).join("")}</div></div>
+          <label>Your name or group<input name="name" required maxlength="80" value="${esc(prof.name)}" placeholder="e.g. Olena or Saltivka Neighbours"></label>
+          <label>Phone or Signal <span class="opt">(optional)</span><input name="contact" maxlength="80"></label>
+          <div><div class="label">Safety check</div>
+            <div style="display:grid;gap:6px">
+              <label class="check"><input type="checkbox" class="sc"> I have gloves and an FFP2/FFP3 mask.</label>
+              <label class="check"><input type="checkbox" class="sc"> I will not touch debris that may contain asbestos.</label>
+              <label class="check"><input type="checkbox" class="sc"> I will report to the site lead when I arrive.</label>
+            </div></div>
+          <button class="btn" type="submit" id="su-btn" disabled>Sign up to help</button>
+        </form></div></div>`;
+    } else {
+      action = `<div class="soft alert"><svg class="i"><use href="#i-alert"/></svg><div><b>${lvl === "high" ? "No access" : "Not today"}</b>
+        ${ng != null ? `Too much dust in the air right now. Next possible day: ${esc(fmtDay(zones.metadata.days[ng]))}.` : "Too much dust in the air around this building. Please choose another place."}</div></div>`;
+    }
+    $("detail-body").innerHTML = `
+      <div class="hero">
+        <div class="eyebrow">${p.damage ? `${DAMAGE[p.damage].label} damage` : "Damaged building"}</div>
+        <div class="hero-title">${esc(l.name)}</div>
+        <span class="hero-tag" style="background:${tagBg}">${LIGHT_TXT[lvl]}</span>
+        ${facts ? `<div class="hero-row">${facts}</div>` : ""}
+      </div>
+      ${crew}
+      ${action}
+      <div class="card"><div class="card-head"><h3>What volunteers do here</h3></div><div class="card-body">
+        <ul class="todo">
+          <li>Sort and carry light debris on the street (wood, glass, metal)</li>
+          <li>Clean paths and entrances for residents</li>
+          <li>Help residents carry belongings</li>
+          <li class="no">Never touch broken roof sheets, insulation or dust piles (${esc((ASBESTOS[l.b.asbestos] || "asbestos possible").toLowerCase())})</li>
+        </ul></div></div>`;
+
+    const form = $("su-form");
+    if (form) {
+      let slot = SLOTS[0];
+      form.querySelectorAll("#su-slot button").forEach(b => b.addEventListener("click", () => {
+        slot = b.dataset.v;
+        form.querySelectorAll("#su-slot button").forEach(x => x.setAttribute("aria-pressed", x === b));
+      }));
+      const nameInput = form.elements.namedItem("name");
+      const update = () => { $("su-btn").disabled = ![...form.querySelectorAll(".sc")].every(c => c.checked) || !nameInput.value.trim(); };
+      form.addEventListener("input", update);
+      form.addEventListener("change", update);
+      form.addEventListener("submit", e => {
+        e.preventDefault();
+        const fd = new FormData(form), ll = l.marker.getLatLng(), name = fd.get("name").trim();
+        const before = totalXp();
+        const list = store.get("ts_signups");
+        list.push({ id: Date.now(), bid: l.b.id, place: l.name, lat: ll.lat, lon: ll.lng, day: zones.metadata.days[state.day], slot,
+                    name, contact: fd.get("contact").trim(), done: false, created: new Date().toISOString() });
+        if (!store.set("ts_signups", list)) return toast("Could not save: browser storage is blocked or full.");
+        const prof = getProfile();
+        if (!prof.name) { prof.name = name; saveProfile(prof); }
+        renderSignups();
+        openDetail(l);
+        xpToast(before, `<b>+${XP.signup} XP</b> · You signed up for ${esc(l.name)}`);
+      });
+    }
+
+    $("scroll").hidden = true;
+    $("detail").hidden = false;
+    $("detail-body").scrollTop = 0;
+    renderLights();
+    if (isMobile()) $("panel").scrollIntoView({ behavior: "smooth" });
+  }
+
+  function closeDetail() {
+    if (!state.detail) return;
+    state.detail = null;
+    $("detail").hidden = true;
+    $("scroll").hidden = false;
+    renderLights();
+  }
+  $("detail-back").addEventListener("click", closeDetail);
 
   function renderSignups() {
     const list = store.get("ts_signups");
     groups.signups.clearLayers();
     for (const s of list) {
       L.circleMarker([s.lat, s.lon], { radius: 7, color: "#fff", weight: 2, fillColor: GREEN, fillOpacity: 1 })
-        .bindTooltip(`${esc(s.name)} · ${fmtDay(s.day)}`).addTo(groups.signups);
+        .bindTooltip(`${esc(s.place || "")} · ${esc(s.name)}`).addTo(groups.signups);
     }
-    const row = (s, removable) => {
+    const row = (s, mineList) => {
       const li = document.createElement("li");
-      li.innerHTML = `<button><i style="width:10px;height:10px;border-radius:50%;background:${GREEN};flex:none"></i>
-        <span><span class="name">${esc(s.name)}</span><span class="meta">${fmtDay(s.day)}${s.place ? " · " + esc(s.place) : ""}${s.contact ? " · " + esc(s.contact) : ""}</span></span>
-        ${removable ? '<span class="x" title="Remove" role="button" aria-label="Remove">×</span>' : ""}</button>`;
+      const right = mineList
+        ? (s.done ? `<span class="status st-done">Done · +${XP.done} XP</span>`
+                  : `<span class="mini" role="button" data-act="done">Mark done</span><span class="x" role="button" data-act="del" title="Cancel" aria-label="Cancel sign-up">×</span>`)
+        : `<span class="status st-${s.done ? "done" : "mid"}">${s.done ? "Done" : "Open"}</span>`;
+      li.innerHTML = `<button><i class="dot" style="background:${GREEN}"></i>
+        <span><span class="name">${esc(s.place || s.name)}</span><span class="meta">${esc(s.slot || "")}${s.slot ? " · " : ""}${esc(s.name)}${s.contact ? " · " + esc(s.contact) : ""}</span></span>
+        <span class="right">${right}</span></button>`;
       li.firstElementChild.addEventListener("click", e => {
-        if (e.target.classList.contains("x")) {
+        const act = e.target.closest("[data-act]") && e.target.closest("[data-act]").dataset.act;
+        if (act === "done") return markDone(s.id);
+        if (act === "del") {
           store.set("ts_signups", store.get("ts_signups").filter(x => x.id !== s.id));
-          renderSignups();
-        } else flyTo([s.lat, s.lon]);
+          renderSignups(); renderLights();
+          return toast("Sign-up cancelled.");
+        }
+        const l = lights.find(x => x.b.id === s.bid);
+        if (l && state.view === "help") focusLight(l); else flyTo([s.lat, s.lon]);
       });
       return li;
     };
-    for (const [ul, cnt, removable] of [[$("signups"), $("su-count"), true], [$("g-signups"), $("g-su-count"), false]]) {
-      ul.innerHTML = list.length ? "" : '<li class="empty">No sign-ups yet.</li>';
-      list.forEach(s => ul.appendChild(row(s, removable)));
-      cnt.textContent = list.length || "";
-    }
+    const mine = [...list].sort((a, b) => a.done - b.done || b.created.localeCompare(a.created));
+    $("signups").innerHTML = mine.length ? "" : '<li class="empty">No sign-ups yet. Tap a building with a green ring to help.</li>';
+    mine.forEach(s => $("signups").appendChild(row(s, true)));
+    $("su-count").textContent = list.filter(s => !s.done).length ? `${list.filter(s => !s.done).length} open` : "";
+    $("g-signups").innerHTML = list.length ? "" : '<li class="empty">No sign-ups yet.</li>';
+    list.forEach(s => $("g-signups").appendChild(row(s, false)));
+    $("g-su-count").textContent = list.length || "";
+    if (state.view === "pass") renderPass();
+  }
+
+  function markDone(id) {
+    const before = totalXp();
+    const list = store.get("ts_signups");
+    const s = list.find(x => x.id === id);
+    if (!s || s.done) return;
+    s.done = true; s.doneAt = new Date().toISOString();
+    if (!store.set("ts_signups", list)) return toast("Could not save.");
+    renderSignups(); renderLights();
+    xpToast(before, `<b>+${XP.done} XP</b> · Thank you for helping at ${esc(s.place || "")}!`);
+  }
+
+  // ------------------------------------------------------------------ Volunteer pass
+  function passStats() {
+    const s = store.get("ts_signups"), r = store.get("ts_reports");
+    const done = s.filter(x => x.done).length;
+    const xp = s.length * XP.signup + done * XP.done + r.length * XP.report;
+    return { signups: s.length, done, open: s.length - done, reports: r.length, xp };
+  }
+  const totalXp = () => passStats().xp;
+  function levelOf(xp) { let i = 0; while (i + 1 < LEVELS.length && xp >= LEVELS[i + 1].xp) i++; return i; }
+
+  function xpToast(before, msg) {
+    const after = totalXp(), lb = levelOf(before), la = levelOf(after);
+    toast(la > lb ? `🎉 <b>Level ${la + 1}: ${LEVELS[la].name}</b> · ${msg}` : msg);
+    if (state.view === "pass") renderPass();
+  }
+
+  function initPass() {
+    $("name-form").addEventListener("submit", e => {
+      e.preventDefault();
+      const p = getProfile();
+      p.name = $("name-input").value.trim();
+      saveProfile(p);
+      renderPass();
+      toast("Name saved.");
+    });
+  }
+
+  function renderPass() {
+    const p = getProfile(), st = passStats(), li = levelOf(st.xp), lv = LEVELS[li], nx = LEVELS[li + 1];
+    $("pass-no").textContent = p.passNo;
+    $("pass-name").textContent = p.name || "Your name";
+    $("name-input").value = p.name || "";
+    $("pass-level").textContent = `Level ${li + 1} · ${lv.name}`;
+    $("pass-xp").innerHTML = `${fmt(st.xp)}<small>XP</small>`;
+    $("pass-next").textContent = nx ? `${fmt(nx.xp - st.xp)} XP to Level ${li + 2}` : "Top level reached";
+    $("pass-bar").style.width = (nx ? Math.min(100, (st.xp - lv.xp) / (nx.xp - lv.xp) * 100) : 100) + "%";
+    $("ps-done").textContent = st.done;
+    $("ps-open").textContent = st.open;
+    $("ps-rep").textContent = st.reports;
+
+    const earned = BADGES.filter(b => b.test(st)).length;
+    $("badge-count").textContent = `${earned} of ${BADGES.length}`;
+    $("badges").innerHTML = BADGES.map(b => `<div class="badge-t ${b.test(st) ? "" : "locked"}"><span class="em">${b.em}</span>${esc(b.name)}<small>${esc(b.desc)}</small></div>`).join("");
+
+    const log = [];
+    store.get("ts_signups").forEach(s => {
+      log.push({ t: s.created, xp: XP.signup, what: "Signed up", where: s.place });
+      if (s.done) log.push({ t: s.doneAt || s.created, xp: XP.done, what: "Help completed", where: s.place });
+    });
+    store.get("ts_reports").forEach(r => log.push({ t: r.created, xp: XP.report, what: "Damage report", where: REPORT_KIND[r.kind] || r.kind }));
+    log.sort((a, b) => b.t.localeCompare(a.t));
+    $("xp-log").innerHTML = log.length ? log.slice(0, 20).map(x => `<li><button tabindex="-1" style="cursor:default">
+        <span><span class="name">${esc(x.what)}</span><span class="meta">${esc(x.where || "")} · ${fmtTime(x.t)}</span></span>
+        <span class="xp-plus">+${x.xp} XP</span></button></li>`).join("")
+      : '<li class="empty">No activity yet. Sign up to help or send a report to earn your first XP.</li>';
   }
 
   // ------------------------------------------------------------------ Report damage
-  let picking = false;
   function setPick(latlng, how) {
     state.pick = latlng;
     groups.pick.clearLayers();
-    L.circleMarker(latlng, { radius: 9, color: "#fff", weight: 3, fillColor: PURPLE, fillOpacity: 1 }).addTo(groups.pick);
+    L.circleMarker(latlng, { radius: 10, color: "#fff", weight: 3, fillColor: PURPLE, fillOpacity: 1 }).addTo(groups.pick);
     $("loc-text").textContent = `Location set (${how}): ${latlng.lat.toFixed(5)}, ${latlng.lng.toFixed(5)}`;
     $("send").disabled = false;
   }
@@ -607,10 +1288,12 @@
     $("pick").addEventListener("click", () => {
       picking = true;
       $("loc-text").textContent = "Tap the place on the map.";
+      toast("Tap the place on the map.");
       applyView();
+      if (isMobile()) window.scrollTo({ top: 0, behavior: "smooth" });
     });
     map.on("click", e => {
-      if (state.tab === "civil" && state.mode === "report" && picking) {
+      if (state.view === "report" && picking) {
         picking = false;
         setPick(e.latlng, "map");
         applyView();
@@ -626,23 +1309,24 @@
     });
     $("report-form").addEventListener("submit", async e => {
       e.preventDefault();
-      if (!state.pick) return;
+      if (!state.pick) return toast("Please choose a location first.");
       const fd = new FormData(e.target);
       const file = fd.get("photo");
       let photo = null;
       if (file && file.size) {
-        try { photo = await shrinkPhoto(file); } catch { alert("Could not read the photo."); return; }
+        try { photo = await shrinkPhoto(file); } catch { return toast("Could not read the photo."); }
       }
+      const before = totalXp();
       const list = store.get("ts_reports");
       list.push({ id: Date.now(), lat: state.pick.lat, lon: state.pick.lng, kind: fd.get("kind"),
                   text: fd.get("text").trim(), photo, created: new Date().toISOString() });
-      if (!store.set("ts_reports", list)) { alert("Could not save: browser storage is blocked or full (try without photo)."); return; }
+      if (!store.set("ts_reports", list)) return toast("Could not save: storage is full. Try without photo.");
       e.target.reset();
       state.pick = null; groups.pick.clearLayers();
       $("send").disabled = true;
       $("loc-text").textContent = "No location chosen yet.";
-      $("sent").hidden = false; setTimeout(() => $("sent").hidden = true, 4000);
       renderReports();
+      xpToast(before, `<b>+${XP.report} XP</b> · Thank you. Your report was saved for the authorities.`);
     });
   }
 
@@ -670,20 +1354,21 @@
       L.circleMarker([r.lat, r.lon], { radius: 8, color: "#fff", weight: 2, fillColor: PURPLE, fillOpacity: 1 })
         .bindPopup(`<div class="pop"><h3>${esc(REPORT_KIND[r.kind] || r.kind)}</h3>
           <span class="meta">${new Date(r.created).toLocaleString("en-GB")}</span>
-          ${r.text ? `<p style="margin:6px 0 0;font-size:13px">${esc(r.text)}</p>` : ""}
+          ${r.text ? `<p>${esc(r.text)}</p>` : ""}
           ${r.photo ? `<img src="${r.photo}" alt="Reported photo">` : ""}</div>`, { maxWidth: 260 })
         .addTo(groups.reports);
     }
     const row = (r, removable) => {
       const li = document.createElement("li");
-      li.innerHTML = `<button>${r.photo ? `<img class="thumb" src="${r.photo}" alt="">` : `<i style="width:10px;height:10px;border-radius:50%;background:${PURPLE};flex:none"></i>`}
+      li.innerHTML = `<button>${r.photo ? `<img class="thumb" src="${r.photo}" alt="">` : `<i class="dot" style="background:${PURPLE}"></i>`}
         <span><span class="name">${esc(REPORT_KIND[r.kind] || r.kind)}</span>
-        <span class="meta">${new Date(r.created).toLocaleString("en-GB")}${r.text ? " · " + esc(r.text.slice(0, 50)) : ""}</span></span>
-        ${removable ? '<span class="x" title="Remove" role="button" aria-label="Remove">×</span>' : ""}</button>`;
+        <span class="meta">${fmtTime(r.created)}${r.text ? " · " + esc(r.text.slice(0, 40)) : ""}</span></span>
+        ${removable ? '<span class="right"><span class="x" role="button" data-act="del" title="Remove" aria-label="Remove">×</span></span>' : ""}</button>`;
       li.firstElementChild.addEventListener("click", e => {
-        if (e.target.classList.contains("x")) {
+        if (e.target.closest("[data-act]")) {
           store.set("ts_reports", store.get("ts_reports").filter(x => x.id !== r.id));
           renderReports();
+          toast("Report removed.");
         } else flyTo([r.lat, r.lon]);
       });
       return li;
@@ -693,6 +1378,7 @@
       list.forEach(r => ul.appendChild(row(r, removable)));
       cnt.textContent = list.length || "";
     }
+    if (state.view === "pass") renderPass();
   }
 </script>
 </body>

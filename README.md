@@ -187,6 +187,20 @@ plan = plan_clearance("w89677381", zones="mock", sites="mock")    # sites="mock"
 
 Results never call a route "safe" (only "no modelled exposure") and say when test data is used.
 
+### Hosting on Render
+
+`render.yaml` describes the whole app (web map + routing) as one free Render web service, so a
+single link is enough to try it.
+
+1. Sign in at [render.com](https://render.com) with GitHub.
+2. **New → Blueprint**, choose this repository (Render may ask for access to it), then **Apply**.
+   Render installs the packages and starts `python -m routing serve`; after a few minutes the app
+   runs at `https://terrashield-….onrender.com`.
+3. Every push to `main` deploys again.
+
+Free plan: the service sleeps after 15 minutes without visitors; the next visit takes about a
+minute. Open the link shortly before a demo. The server uses about 110 MB of the 512 MB.
+
 ## Data sources and licences
 
 | Source | Used for | Licence / credit |

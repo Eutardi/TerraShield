@@ -1,0 +1,320 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "title": "TerraShield building dataset: war-damage debris, asbestos likelihood and clearance priority (schema 1.1)",
+  "type": "object",
+  "required": [
+    "type",
+    "features"
+  ],
+  "properties": {
+    "type": {
+      "const": "FeatureCollection"
+    },
+    "metadata": {
+      "type": "object"
+    },
+    "features": {
+      "type": "array",
+      "items": {
+        "oneOf": [
+          {
+            "type": "object",
+            "properties": {
+              "geometry": {
+                "properties": {
+                  "type": {
+                    "const": "Polygon"
+                  }
+                }
+              },
+              "properties": {
+                "type": "object",
+                "properties": {
+                  "id": {
+                    "type": "string",
+                    "description": "OSM id: 'w' = way or 'r' = relation, followed by the OSM number"
+                  },
+                  "name": {
+                    "type": "string",
+                    "description": "OSM name, or street + house number; empty string if unknown"
+                  },
+                  "type": {
+                    "type": "string",
+                    "description": "OSM building tag (apartments, house, garage, yes = unspecified, ...)"
+                  },
+                  "damage": {
+                    "type": "string",
+                    "description": "UNOSAT damage class (worst point matched to the building)",
+                    "enum": [
+                      "none",
+                      "minor",
+                      "moderate",
+                      "severe",
+                      "destroyed"
+                    ]
+                  },
+                  "damage_date": {
+                    "type": [
+                      "string",
+                      "null"
+                    ],
+                    "description": "Date of the satellite image showing the damage",
+                    "format": "date"
+                  },
+                  "damage_match_m": {
+                    "type": [
+                      "number",
+                      "null"
+                    ],
+                    "description": "Distance from the UNOSAT point to the building outline; 0 = inside"
+                  },
+                  "eth_damage": {
+                    "type": [
+                      "number",
+                      "null"
+                    ],
+                    "description": "ETH damage estimate (0-1), highest value over all periods, weighted by overlap with the matched Overture buildings; null if no match or no prediction"
+                  },
+                  "eth_damage_latest": {
+                    "type": [
+                      "number",
+                      "null"
+                    ],
+                    "description": "ETH damage estimate (0-1) of the last period, weighted like eth_damage"
+                  },
+                  "eth_damaged": {
+                    "type": [
+                      "boolean",
+                      "null"
+                    ],
+                    "description": "true if eth_damage is at least the ETH threshold (see metadata parameters)"
+                  },
+                  "eth_first_period": {
+                    "type": [
+                      "string",
+                      "null"
+                    ],
+                    "format": "date",
+                    "description": "Start date of the first period in which a matched building passed the threshold"
+                  },
+                  "eth_coverage": {
+                    "type": [
+                      "number",
+                      "null"
+                    ],
+                    "description": "Share of the OSM footprint covered by matched Overture buildings (0-1)"
+                  },
+                  "damage_flag": {
+                    "type": "string",
+                    "enum": [
+                      "both",
+                      "unosat_only",
+                      "eth_only",
+                      "neither",
+                      "no_eth"
+                    ],
+                    "description": "Agreement between UNOSAT damage and ETH estimate; no_eth = no ETH value"
+                  },
+                  "year": {
+                    "type": [
+                      "integer",
+                      "null"
+                    ],
+                    "description": "Estimated construction year"
+                  },
+                  "year_source": {
+                    "type": "string",
+                    "description": "Origin of 'year'",
+                    "enum": [
+                      "GHSL GHS-AGE",
+                      "OSM start_date",
+                      "unknown"
+                    ]
+                  },
+                  "age_class": {
+                    "type": [
+                      "string",
+                      "null"
+                    ],
+                    "description": "GHS-AGE period, e.g. '1980-1985'"
+                  },
+                  "osm_year": {
+                    "type": [
+                      "integer",
+                      "null"
+                    ],
+                    "description": "Construction year from OSM start_date, if mapped"
+                  },
+                  "floors": {
+                    "type": "integer",
+                    "description": "Number of floors used in the calculation"
+                  },
+                  "floors_source": {
+                    "type": "string",
+                    "description": "Origin of 'floors'",
+                    "enum": [
+                      "OSM building:levels",
+                      "OSM height",
+                      "GHSL ANBH",
+                      "default"
+                    ]
+                  },
+                  "asbestos": {
+                    "type": "string",
+                    "description": "Asbestos likelihood from construction year (not a measurement)",
+                    "enum": [
+                      "high",
+                      "medium",
+                      "low"
+                    ]
+                  },
+                  "footprint_m2": {
+                    "type": "integer",
+                    "description": "Area of the building outline"
+                  },
+                  "floor_area_m2": {
+                    "type": "integer",
+                    "description": "footprint_m2 x floors"
+                  },
+                  "debris_t": {
+                    "type": "integer",
+                    "description": "Estimated debris; 0 = no clearance needed"
+                  },
+                  "destination": {
+                    "type": [
+                      "string",
+                      "null"
+                    ],
+                    "description": "Where the debris goes; null if no debris",
+                    "enum": [
+                      "storage",
+                      "recycling",
+                      null
+                    ]
+                  },
+                  "truck_trips": {
+                    "type": "integer",
+                    "description": "Number of truck loads"
+                  },
+                  "nearest_sensitive_m": {
+                    "type": [
+                      "integer",
+                      "null"
+                    ],
+                    "description": "Distance from the centroid to the nearest school, kindergarten or hospital"
+                  },
+                  "priority_rank": {
+                    "type": [
+                      "integer",
+                      "null"
+                    ],
+                    "description": "Clearance order, 1 = first; null if no debris"
+                  },
+                  "priority": {
+                    "type": [
+                      "string",
+                      "null"
+                    ],
+                    "description": "Priority class; null if no debris",
+                    "enum": [
+                      "High",
+                      "Medium",
+                      "Low",
+                      null
+                    ]
+                  },
+                  "next_step": {
+                    "type": "string",
+                    "description": "Recommended action",
+                    "enum": [
+                      "No clearance needed",
+                      "Survey first",
+                      "Sample, then decide",
+                      "Release for recycling"
+                    ]
+                  },
+                  "lon": {
+                    "type": "number",
+                    "description": "Centroid longitude (EPSG:4326)"
+                  },
+                  "lat": {
+                    "type": "number",
+                    "description": "Centroid latitude (EPSG:4326)"
+                  }
+                },
+                "required": [
+                  "id",
+                  "name",
+                  "type",
+                  "damage",
+                  "damage_date",
+                  "damage_match_m",
+                  "eth_damage",
+                  "eth_damage_latest",
+                  "eth_damaged",
+                  "eth_first_period",
+                  "eth_coverage",
+                  "damage_flag",
+                  "year",
+                  "year_source",
+                  "age_class",
+                  "osm_year",
+                  "floors",
+                  "floors_source",
+                  "asbestos",
+                  "footprint_m2",
+                  "floor_area_m2",
+                  "debris_t",
+                  "destination",
+                  "truck_trips",
+                  "nearest_sensitive_m",
+                  "priority_rank",
+                  "priority",
+                  "next_step",
+                  "lon",
+                  "lat"
+                ],
+                "additionalProperties": false
+              }
+            }
+          },
+          {
+            "type": "object",
+            "properties": {
+              "geometry": {
+                "properties": {
+                  "type": {
+                    "const": "Point"
+                  }
+                }
+              },
+              "properties": {
+                "type": "object",
+                "properties": {
+                  "site": {
+                    "type": "string",
+                    "description": "Kind of site",
+                    "enum": [
+                      "school",
+                      "kindergarten",
+                      "hospital"
+                    ]
+                  },
+                  "name": {
+                    "type": "string",
+                    "description": "OSM name, or a generic name"
+                  }
+                },
+                "required": [
+                  "site",
+                  "name"
+                ],
+                "additionalProperties": false
+              }
+            }
+          }
+        ]
+      }
+    }
+  }
+}

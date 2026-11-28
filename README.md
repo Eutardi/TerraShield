@@ -1,0 +1,117 @@
+# TerraShield
+
+TerraShield helps volunteers and authorities clear war debris safely in Kharkiv, Ukraine.
+Pilot area: **Nord-Saltivka**.
+
+We combine building data, damage estimates and asbestos likelihood to estimate
+debris volume, truck trips and clearance priority per building.
+
+This repository holds the **data layers** and the **scripts that make them**.
+The app is built separately by teammates and reads the files in `layers/`.
+
+Built for the CASSINI Hackathon, Darmstadt (November 2026).
+
+## Quick start
+
+- **Just need the data?** Everything the app uses is in `layers/`. No download needed.
+- **Want to rebuild the layers?** Do the Setup below, download the raw data into `data/`,
+  then run the scripts in "How to run".
+
+## Folder structure
+
+```
+TerraShield/
+├── data/        raw inputs – NOT in Git (big files, licences)
+├── layers/      small results the app reads – in Git
+└── scripts/     one script per step: reads data/, writes layers/
+```
+
+| Path | What it is |
+|------|------------|
+| `layers/terrashield_buildings.geojson` | 361 OSM buildings with damage estimates (schema 1.1) |
+| `layers/terrashield_buildings_metadata.json` | Metadata for the building layer |
+| `layers/terrashield_buildings.schema.json` | JSON schema for the building layer |
+| `scripts/build_buildings.py` | Builds the building layer from OSM, UNOSAT and GHSL (schema 1.0) |
+| `scripts/add_eth_damage.py` | Adds ETH Zurich damage estimates to the building layer (schema 1.1) |
+| `scripts/damage_eth.py` | Inspects the ETH parquet file (and can cut out an area) |
+
+## Setup
+
+Requires Python 3.12 and [uv](https://docs.astral.sh/uv/).
+
+```powershell
+uv venv --python 3.12
+.venv\Scripts\activate          # macOS/Linux: source .venv/bin/activate
+uv pip install -r requirements.txt
+```
+
+DuckDB downloads its `spatial` extension on the first run (internet needed once).
+
+## Raw data download
+
+The raw data is not in Git: the files are too big (GitHub limit: 100 MB per file) and some
+licences do not allow redistribution. Download them yourself and save them in `data/` with
+exactly these names:
+
+| File in `data/` | Where to get it |
+|-----------------|-----------------|
+| `buildings_preds.parquet` (~4.6 GB) | ETH Zurich, https://zenodo.org/records/15088349 |
+| `GHS_AGE_1975052020_GLOBE_R2025A_54009_100_V1_0.tif` | Copernicus GHSL download page, https://human-settlement.emergency.copernicus.eu/download.php – product GHS-AGE R2025A, Mollweide (54009), 100 m, global file |
+| `GHS_BUILT_H_ANBH_E2018_GLOBE_R2023A_54009_100_V1_0_R3_C21.tif` and `..._R4_C21.tif` | Same page – product GHS-BUILT-H R2023A, ANBH, epoch 2018, 54009, 100 m, tiles R3_C21 and R4_C21 (unzip) |
+| `unosat_kharkiv.geojson` | UNITAR-UNOSAT damage assessment CE20220223UKR (file `CE20220223UKR_UNOSAT_Damage.gdb`), converted with GDAL: `ogr2ogr -f GeoJSON -t_srs EPSG:4326 unosat_kharkiv.geojson CE20220223UKR_UNOSAT_Damage.gdb Kharkiv_CDA_20220424` |
+| `osm_cache_36.3482_50.0316_36.3706_50.0424.json` | Nothing to do: `build_buildings.py` downloads it from the OpenStreetMap Overpass API on the first run. A fresh download may give slightly different results, because OSM keeps changing. |
+
+## How to run
+
+Run every script from the repository root, with the virtual environment active.
+
+Run them in this order:
+
+```powershell
+# 1) Build the building layer from OSM + UNOSAT + GHSL
+#    (writes the three terrashield_buildings files in layers/, schema 1.0)
+python scripts/build_buildings.py
+
+# 2) Add ETH damage estimates to the building layer
+#    (updates the same three files to schema 1.1; safe to re-run, takes a few minutes)
+python scripts/add_eth_damage.py --buildings layers/terrashield_buildings.geojson --eth data/buildings_preds.parquet
+
+# Optional: look at the ETH file (columns, time periods, value ranges)
+python scripts/damage_eth.py inspect --source data/buildings_preds.parquet
+```
+
+Important: step 1 overwrites the layer without the ETH fields, so always run step 2 after it.
+
+## Data sources and licences
+
+| Source | Used for | Licence / credit |
+|--------|----------|------------------|
+| **ETH Zurich** – Dietrich et al. (2025), *Communications Earth & Environment*, [doi:10.1038/s43247-025-02183-7](https://doi.org/10.1038/s43247-025-02183-7). Data: [Zenodo 15088349](https://zenodo.org/records/15088349). Code: [github.com/prs-eth/ukraine-damage-mapping-tool](https://github.com/prs-eth/ukraine-damage-mapping-tool) | Building damage estimates | Data: CC BY 4.0. Code: MIT |
+| **OpenStreetMap** | Building footprints and attributes | ODbL – © OpenStreetMap contributors |
+| **UNITAR-UNOSAT** – Kharkiv damage assessment, 2022-04-24 | Building damage classes | Check UNOSAT terms before redistribution |
+| **Copernicus GHSL** – GHS-AGE and GHS-BUILT-H | Building age and height (asbestos likelihood, debris volume) | CC BY 4.0 – © European Union, European Commission Joint Research Centre (JRC) |
+
+**Note on the layers:** `layers/terrashield_buildings.geojson` is derived from OpenStreetMap,
+so it is shared under the **ODbL**: keep the attribution "© OpenStreetMap contributors",
+and share derived databases under the same licence.
+
+## Limitations
+
+- All values (damage, asbestos likelihood, debris volume, truck trips, priority) are
+  **estimates from models and remote sensing, not measurements**.
+- Damage data reflects the date of the satellite imagery, not the current situation.
+- ETH: the damage threshold (0.655) is an assumption; check it against the paper.
+- ETH: the raw values in `buildings_preds.parquet` run from 0 to 255 and are divided by 255 to get
+  0–1. This is inferred from the value range; confirm it against the ETH dataset description.
+- ETH: only periods from 2022-02-24 (start of the full-scale invasion) are used. High values in the
+  2021 periods are treated as model false alarms.
+- ETH and UNOSAT agree on only a few buildings: UNOSAT shows damage on one date (2022-04-24),
+  ETH covers 2022–2023 and uses different building outlines.
+- **Always verify on site** before acting, especially for asbestos and unexploded ordnance.
+  TerraShield supports decisions; it does not replace inspection by qualified people.
+
+## Roadmap
+
+- Galileo positioning layer
+- Truck routing
+- Wind exposure zones

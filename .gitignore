@@ -1,0 +1,24 @@
+# --- Raw inputs: never in Git (big files, licences) ---
+data/
+
+# --- Big formats: never in Git, anywhere ---
+*.parquet
+*.tif
+*.tiff
+*.nc
+
+# --- Environment and secrets ---
+.venv/
+secrets/
+.env
+.cdsapirc
+
+# --- Python clutter ---
+__pycache__/
+*.pyc
+.ipynb_checkpoints/
+
+# --- OS / editor clutter ---
+.DS_Store
+Thumbs.db
+.vscode/

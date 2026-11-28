@@ -1,0 +1,489 @@
+{
+  "schema_version": "1.1",
+  "dataset_id": "terrashield-buildings-nord-saltivka",
+  "title": "TerraShield building dataset: war-damage debris, asbestos likelihood and clearance priority",
+  "area": "Pivnichna Saltivka (Nord-Saltivka), Kharkiv, Ukraine",
+  "description": "One Polygon per OSM building with UNOSAT damage, ETH Zurich Sentinel-1 damage estimate, Copernicus GHSL age and height, estimated debris, asbestos likelihood, destination, truck trips and clearance priority. Point features with a 'site' property are schools, kindergartens and hospitals.",
+  "status": "prototype",
+  "disclaimer": "Planning estimates, not measurements. Verify on site before any work.",
+  "generated": "2026-11-28T11:21:21Z",
+  "crs": {
+    "name": "EPSG:4326",
+    "uri": "http://www.opengis.net/def/crs/OGC/1.3/CRS84",
+    "axis_order": "lon, lat"
+  },
+  "bbox": [
+    36.3482,
+    50.0316,
+    36.3706,
+    50.0424
+  ],
+  "bbox_order": "lon_min, lat_min, lon_max, lat_max",
+  "temporal": {
+    "damage_imagery_date": "2022-04-24",
+    "osm_data_timestamp": "2026-11-28T03:46:56Z",
+    "ghsl_age_epochs": "1975-2020",
+    "ghsl_height_epoch": "2018",
+    "eth_periods": "2022-02-24 .. 2023-11-24"
+  },
+  "feature_kinds": {
+    "building": {
+      "geometry": "Polygon",
+      "identified_by": "properties.id",
+      "fields": {
+        "id": {
+          "type": "string",
+          "nullable": false,
+          "description": "OSM id: 'w' = way or 'r' = relation, followed by the OSM number"
+        },
+        "name": {
+          "type": "string",
+          "nullable": false,
+          "description": "OSM name, or street + house number; empty string if unknown"
+        },
+        "type": {
+          "type": "string",
+          "nullable": false,
+          "description": "OSM building tag (apartments, house, garage, yes = unspecified, ...)"
+        },
+        "damage": {
+          "type": "string",
+          "nullable": false,
+          "description": "UNOSAT damage class (worst point matched to the building)",
+          "enum": [
+            "none",
+            "minor",
+            "moderate",
+            "severe",
+            "destroyed"
+          ]
+        },
+        "damage_date": {
+          "type": "string",
+          "nullable": true,
+          "description": "Date of the satellite image showing the damage",
+          "format": "date"
+        },
+        "damage_match_m": {
+          "type": "number",
+          "nullable": true,
+          "description": "Distance from the UNOSAT point to the building outline; 0 = inside",
+          "unit": "m"
+        },
+        "eth_damage": {
+          "type": "number",
+          "nullable": true,
+          "description": "ETH damage estimate (0-1), highest value over all periods, weighted by overlap with the matched Overture buildings; null if no match or no prediction"
+        },
+        "eth_damage_latest": {
+          "type": "number",
+          "nullable": true,
+          "description": "ETH damage estimate (0-1) of the last period, weighted like eth_damage"
+        },
+        "eth_damaged": {
+          "type": "boolean",
+          "nullable": true,
+          "description": "true if eth_damage is at least the ETH threshold (see metadata parameters)"
+        },
+        "eth_first_period": {
+          "type": "string",
+          "nullable": true,
+          "description": "Start date of the first period in which a matched building passed the threshold",
+          "format": "date"
+        },
+        "eth_coverage": {
+          "type": "number",
+          "nullable": true,
+          "description": "Share of the OSM footprint covered by matched Overture buildings (0-1)"
+        },
+        "damage_flag": {
+          "type": "string",
+          "nullable": false,
+          "description": "Agreement between UNOSAT damage and ETH estimate; no_eth = no ETH value",
+          "enum": [
+            "both",
+            "unosat_only",
+            "eth_only",
+            "neither",
+            "no_eth"
+          ]
+        },
+        "year": {
+          "type": "integer",
+          "nullable": true,
+          "description": "Estimated construction year"
+        },
+        "year_source": {
+          "type": "string",
+          "nullable": false,
+          "description": "Origin of 'year'",
+          "enum": [
+            "GHSL GHS-AGE",
+            "OSM start_date",
+            "unknown"
+          ]
+        },
+        "age_class": {
+          "type": "string",
+          "nullable": true,
+          "description": "GHS-AGE period, e.g. '1980-1985'"
+        },
+        "osm_year": {
+          "type": "integer",
+          "nullable": true,
+          "description": "Construction year from OSM start_date, if mapped"
+        },
+        "floors": {
+          "type": "integer",
+          "nullable": false,
+          "description": "Number of floors used in the calculation"
+        },
+        "floors_source": {
+          "type": "string",
+          "nullable": false,
+          "description": "Origin of 'floors'",
+          "enum": [
+            "OSM building:levels",
+            "OSM height",
+            "GHSL ANBH",
+            "default"
+          ]
+        },
+        "asbestos": {
+          "type": "string",
+          "nullable": false,
+          "description": "Asbestos likelihood from construction year (not a measurement)",
+          "enum": [
+            "high",
+            "medium",
+            "low"
+          ]
+        },
+        "footprint_m2": {
+          "type": "integer",
+          "nullable": false,
+          "description": "Area of the building outline",
+          "unit": "m2"
+        },
+        "floor_area_m2": {
+          "type": "integer",
+          "nullable": false,
+          "description": "footprint_m2 x floors",
+          "unit": "m2"
+        },
+        "debris_t": {
+          "type": "integer",
+          "nullable": false,
+          "description": "Estimated debris; 0 = no clearance needed",
+          "unit": "t"
+        },
+        "destination": {
+          "type": "string",
+          "nullable": true,
+          "description": "Where the debris goes; null if no debris",
+          "enum": [
+            "storage",
+            "recycling"
+          ]
+        },
+        "truck_trips": {
+          "type": "integer",
+          "nullable": false,
+          "description": "Number of truck loads",
+          "unit": "trips"
+        },
+        "nearest_sensitive_m": {
+          "type": "integer",
+          "nullable": true,
+          "description": "Distance from the centroid to the nearest school, kindergarten or hospital",
+          "unit": "m"
+        },
+        "priority_rank": {
+          "type": "integer",
+          "nullable": true,
+          "description": "Clearance order, 1 = first; null if no debris"
+        },
+        "priority": {
+          "type": "string",
+          "nullable": true,
+          "description": "Priority class; null if no debris",
+          "enum": [
+            "High",
+            "Medium",
+            "Low"
+          ]
+        },
+        "next_step": {
+          "type": "string",
+          "nullable": false,
+          "description": "Recommended action",
+          "enum": [
+            "No clearance needed",
+            "Survey first",
+            "Sample, then decide",
+            "Release for recycling"
+          ]
+        },
+        "lon": {
+          "type": "number",
+          "nullable": false,
+          "description": "Centroid longitude (EPSG:4326)",
+          "unit": "degree"
+        },
+        "lat": {
+          "type": "number",
+          "nullable": false,
+          "description": "Centroid latitude (EPSG:4326)",
+          "unit": "degree"
+        }
+      }
+    },
+    "site": {
+      "geometry": "Point",
+      "identified_by": "properties.site",
+      "fields": {
+        "site": {
+          "type": "string",
+          "nullable": false,
+          "description": "Kind of site",
+          "enum": [
+            "school",
+            "kindergarten",
+            "hospital"
+          ]
+        },
+        "name": {
+          "type": "string",
+          "nullable": false,
+          "description": "OSM name, or a generic name"
+        }
+      }
+    }
+  },
+  "json_schema": "terrashield_buildings.schema.json",
+  "sources": [
+    {
+      "id": "osm",
+      "used_for": [
+        "buildings",
+        "sites",
+        "floors",
+        "names"
+      ],
+      "name": "OpenStreetMap via Overpass API",
+      "licence": "ODbL-1.0",
+      "attribution": "(c) OpenStreetMap contributors"
+    },
+    {
+      "id": "unosat",
+      "used_for": [
+        "damage"
+      ],
+      "name": "UNITAR-UNOSAT Comprehensive Damage Assessment, Kharkiv",
+      "layer": "Kharkiv_CDA_20220424",
+      "event_code": "CE20220223UKR",
+      "licence": null,
+      "attribution": "UNITAR-UNOSAT",
+      "note": "check UNOSAT terms of use before redistribution"
+    },
+    {
+      "id": "ghs_age",
+      "used_for": [
+        "year"
+      ],
+      "name": "Copernicus GHSL GHS-AGE R2025A",
+      "resolution_m": 100,
+      "producer": "European Commission, Joint Research Centre",
+      "licence": "CC-BY-4.0"
+    },
+    {
+      "id": "ghs_built_h",
+      "used_for": [
+        "floors"
+      ],
+      "name": "Copernicus GHSL GHS-BUILT-H ANBH R2023A",
+      "resolution_m": 100,
+      "producer": "European Commission, Joint Research Centre",
+      "licence": "CC-BY-4.0"
+    },
+    {
+      "id": "eth",
+      "used_for": [
+        "eth_damage"
+      ],
+      "name": "ETH Zurich war damage estimates for Ukraine (Sentinel-1 time series, Random Forest)",
+      "dataset": "Zenodo 15088349, buildings_preds.parquet",
+      "file_used": "buildings_preds.parquet",
+      "licence": "CC-BY-4.0",
+      "attribution": "Dietrich et al. (2025), Communications Earth & Environment, doi:10.1038/s43247-025-02183-7",
+      "code": "https://github.com/prs-eth/ukraine-damage-mapping-tool (MIT)"
+    }
+  ],
+  "parameters": {
+    "damage_match_max_m": 15,
+    "unosat_class_map": {
+      "1": "destroyed",
+      "2": "severe",
+      "3": "moderate",
+      "4": "minor",
+      "5": null,
+      "7": null
+    },
+    "prefer_osm_year": false,
+    "ghs_age_classes": {
+      "1": {
+        "period": "before 1975",
+        "year_used": 1970
+      },
+      "2": {
+        "period": "1975-1980",
+        "year_used": 1977
+      },
+      "3": {
+        "period": "1980-1985",
+        "year_used": 1982
+      },
+      "4": {
+        "period": "1985-1990",
+        "year_used": 1987
+      },
+      "5": {
+        "period": "1990-1995",
+        "year_used": 1992
+      },
+      "6": {
+        "period": "1995-2000",
+        "year_used": 1997
+      },
+      "7": {
+        "period": "2000-2005",
+        "year_used": 2002
+      },
+      "8": {
+        "period": "2005-2010",
+        "year_used": 2007
+      },
+      "9": {
+        "period": "2010-2015",
+        "year_used": 2012
+      },
+      "10": {
+        "period": "2015-2020",
+        "year_used": 2017
+      }
+    },
+    "floor_height_m": 3.0,
+    "floors_order": [
+      "OSM building:levels",
+      "OSM height",
+      "GHSL ANBH",
+      "default"
+    ],
+    "default_floors": {
+      "apartments": 9,
+      "residential": 9,
+      "house": 2,
+      "detached": 2,
+      "garage": 1,
+      "garages": 1,
+      "shed": 1,
+      "school": 3,
+      "kindergarten": 2,
+      "hospital": 5,
+      "commercial": 3,
+      "retail": 2,
+      "industrial": 2,
+      "other": 3
+    },
+    "asbestos_rule": {
+      "high": "year < 1991 or unknown",
+      "medium": "1991 <= year <= 2022",
+      "low": "year > 2022"
+    },
+    "debris_factor_t_per_m2": 1.0,
+    "debris_factor_is_placeholder": true,
+    "damage_share": {
+      "destroyed": 1.0,
+      "severe": 0.6,
+      "moderate": 0.25,
+      "minor": 0.05,
+      "none": 0.0
+    },
+    "destination_rule": {
+      "storage": "asbestos high or medium",
+      "recycling": "asbestos low"
+    },
+    "truck_capacity_t": {
+      "storage": 10,
+      "recycling": 25
+    },
+    "asbestos_weight": {
+      "high": 1.5,
+      "medium": 1.15,
+      "low": 0.8
+    },
+    "sensitive_radius_m": 250,
+    "sensitive_boost": 1.4,
+    "priority_classes": "damaged buildings ranked by score, split into thirds",
+    "eth_threshold": 0.655,
+    "eth_threshold_is_assumption": true,
+    "eth_raw_value_divided_by": 255.0,
+    "eth_raw_scale_is_assumption": true,
+    "eth_periods_from": "2022-02-24",
+    "eth_matching": "Overture buildings intersecting the OSM outline, values weighted by overlap area in EPSG:32637"
+  },
+  "formulas": {
+    "debris_t": "footprint_m2 * floors * debris_factor_t_per_m2 * damage_share[damage]",
+    "truck_trips": "ceil(debris_t / truck_capacity_t[destination])",
+    "priority_score": "debris_t * asbestos_weight[asbestos] * (sensitive_boost if nearest_sensitive_m < sensitive_radius_m else 1)",
+    "eth_damage": "sum(overlap_m2 * max_over_war_periods(eth_raw / scale)) / sum(overlap_m2) over matched buildings"
+  },
+  "quality": {
+    "self_check_passed": true,
+    "buildings": 361,
+    "sites": 24,
+    "damage_points": {
+      "points_in_file": 520,
+      "points_in_bbox": 46,
+      "matched_to_building": 36,
+      "unmatched": 10
+    },
+    "year_source": {
+      "GHSL GHS-AGE": 361
+    },
+    "floors_source": {
+      "OSM building:levels": 304,
+      "GHSL ANBH": 57
+    },
+    "damaged_buildings": 35,
+    "debris_t_total": 43592,
+    "truck_trips_total": 4377,
+    "eth": {
+      "buildings_with_eth_value": 351,
+      "eth_damaged": 35,
+      "damage_flag": {
+        "both": 8,
+        "unosat_only": 27,
+        "eth_only": 27,
+        "neither": 289,
+        "no_eth": 10
+      }
+    }
+  },
+  "limitations": [
+    "Damage shows the situation on 2022-04-24 only; later damage is not included.",
+    "UNOSAT points more than 15 m from any OSM building are not counted (structure probably missing in OSM).",
+    "GHSL values are 100 m averages: GHSL height / 3 tends to underestimate floors of tall blocks.",
+    "Asbestos likelihood is inferred from construction year only.",
+    "The debris factor is a placeholder; tonnages are indicative only.",
+    "ETH: values are model probabilities from Sentinel-1 radar, not confirmed damage.",
+    "ETH: debris, priority and next_step still use UNOSAT damage only; ETH is shown alongside.",
+    "ETH: the model was trained on UNOSAT labels, so agreement with UNOSAT is not independent validation.",
+    "ETH: raw values were divided by 255 to get 0-1 (assumed from the value range, to be confirmed).",
+    "ETH: only periods from 2022-02-24 are used; earlier (pre-war) high values are treated as false alarms."
+  ],
+  "software": {
+    "name": "scripts/build_buildings.py",
+    "python": "3.12.13"
+  }
+}

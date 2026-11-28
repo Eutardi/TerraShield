@@ -1,0 +1,4 @@
+duckdb
+requests
+rasterio
+pandas

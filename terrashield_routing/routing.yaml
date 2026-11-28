@@ -1,0 +1,185 @@
+# TerraShield routing (part D): ALL tunable values. Nothing is hard-coded elsewhere.
+# "PLACEHOLDER" = chosen for the prototype, not decided by the team yet.
+#
+# Paths: "pkg:..." = inside this package folder; anything else is relative to `base_dir`
+# (null = the current working directory, e.g. the notebook's folder).
+# Override in code: load_config(overrides={"zones": {"max_age_minutes": 60}})
+
+config_version: 2
+base_dir: null
+
+disclaimer: "Planning estimates, not measurements. Verify on site before any work."
+
+crs:
+  external: "EPSG:4326"      # GeoJSON, [lon, lat]
+  metric: "EPSG:32637"       # UTM zone 37N, all buffers/distances/lengths
+
+paths:
+  buildings: data/terrashield_buildings.geojson              # part A (read-only)
+  danger_zones: data/danger_zones.geojson                    # part C
+  danger_zones_mock: data/mock/danger_zones.mock.geojson     # zones="mock" (created on first use)
+  clearance_sites: data/clearance_sites.geojson              # real candidate storage sites
+  clearance_sites_mock: data/mock/clearance_sites.mock.geojson   # sites="mock" (created on first use)
+  sensitive_sites: pkg:data/sensitive_sites.geojson          # shipped; refresh with setup(sensitive=True)
+  roads: pkg:data/roads_kharkiv.json.gz                      # shipped; refresh with setup(roads=True)
+
+# Points outside this box -> POINT_OUT_OF_AREA. Also the area roads are downloaded for.
+routing_area:
+  bbox: [36.05, 49.85, 36.55, 50.15]   # lon_min, lat_min, lon_max, lat_max (Kharkiv + margin)
+
+routing:
+  engine: local              # local (plain Python, no server) | graphhopper (server or hosted API)
+  profiles:                  # our mode -> engine profile name
+    foot: foot
+    bike: bike
+    car: car
+    clearance_truck: truck
+
+# ---- local engine -------------------------------------------------------------------------
+local_router:
+  auto_download: true        # download roads on first use if the road file is missing
+  bbox: null                 # null = routing_area.bbox
+  download_tile_deg: 0.1     # roads are fetched in tiles of this size (public servers time out on a whole city)
+  max_snap_m: 300            # PLACEHOLDER: max distance from a point to the nearest usable road
+  min_network_size: 200      # drop disconnected road pieces smaller than this (nodes)
+  ignore_highways: [proposed, construction, abandoned, disused, razed, platform, raceway,
+                    bus_guideway, elevator, corridor, via_ferrata, bridleway]
+  allow_values: [yes, designated, permissive, destination, delivery]
+  deny_values: [no, private]
+  profiles:                  # PLACEHOLDER speeds (km/h); access_tags checked in order, first hit decides
+    foot:
+      access_tags: [foot, access]
+      only_listed_highways: false
+      exclude_highways: [motorway, motorway_link]
+      speed_kmh: { default: 5, steps: 2 }
+      oneway: false
+    bike:
+      access_tags: [bicycle, vehicle, access]
+      only_listed_highways: false
+      exclude_highways: [motorway, motorway_link, trunk, trunk_link, steps]
+      speed_kmh: { default: 15, cycleway: 18, path: 12, track: 10, footway: 6, pedestrian: 6, service: 12 }
+      oneway: true
+      oneway_exception_tag: "oneway:bicycle"
+    car:
+      access_tags: [motorcar, motor_vehicle, vehicle, access]
+      only_listed_highways: true
+      use_maxspeed: true
+      speed_kmh: { motorway: 90, motorway_link: 50, trunk: 70, trunk_link: 40, primary: 50, primary_link: 40,
+                   secondary: 45, secondary_link: 35, tertiary: 40, tertiary_link: 30, unclassified: 30,
+                   residential: 30, living_street: 10, service: 15, road: 25 }
+      oneway: true
+    truck:
+      access_tags: [hgv, motor_vehicle, vehicle, access]
+      only_listed_highways: true
+      use_maxspeed: true
+      speed_kmh: { motorway: 80, motorway_link: 45, trunk: 65, trunk_link: 35, primary: 45, primary_link: 35,
+                   secondary: 40, secondary_link: 30, tertiary: 35, tertiary_link: 25, unclassified: 25,
+                   residential: 25, service: 12, road: 20 }
+      oneway: true
+
+overpass:                    # OpenStreetMap data (roads, sensitive sites); servers tried in order
+  urls:
+    - https://overpass-api.de/api/interpreter
+    - https://overpass.kumi.systems/api/interpreter
+    - https://overpass.private.coffee/api/interpreter
+  timeout_s: 300
+  retries: 2
+  retry_wait_s: 20
+
+# ---- GraphHopper engine (only if routing.engine: graphhopper) ----------------------------
+graphhopper:
+  # Self-hosted: http://localhost:8989 (Java >= 25). Hosted: https://graphhopper.com/api/1 with env var
+  # GRAPHHOPPER_API_KEY. The hosted FREE plan cannot avoid zones (no flexible mode) -> requests fail.
+  base_url: "http://localhost:8989"
+  api_key_env: GRAPHHOPPER_API_KEY
+  timeout_s: 10
+  retries: 2
+  ch_disable: true
+  path_details: [time, road_class]
+  locale: en
+
+# ---- zones and penalties ------------------------------------------------------------------
+zones:
+  source: file               # file | url
+  url: null
+  max_age_minutes: 120       # PLACEHOLDER: `generated` older than this -> ZONES_STALE
+  simplify_tolerance_m: 2.0
+  red_pre_buffer_m: 2.0      # red is buffered by this before simplifying, so it never shrinks
+  min_area_m2: 1.0
+  supported_schema_versions: ["1.0"]
+
+# Priority multipliers: 0 = blocked, < 1 = discouraged, null = no penalty. Keep in [0, 1].
+multipliers:
+  civilian:
+    foot: { red: 0.0, orange: 0.1, yellow: 0.5 }
+    bike: { red: 0.0, orange: 0.1, yellow: 0.5 }
+    car:  { red: 0.0, orange: 0.3, yellow: 0.8 }
+  clearance_truck:
+    empty:  { red: 0.1, orange: 0.4, yellow: 0.8, sensitive_buffer: null }
+    loaded: { red: 0.1, orange: 0.4, yellow: 0.8, sensitive_buffer: 0.3 }
+
+truck:
+  width_m: 3.0               # PLACEHOLDER (only used by the GraphHopper engine's truck model)
+  height_m: 4.0
+  weight_t: 18
+  avoid_sensitive_radius_m: 150     # loaded leg discourages these buffers
+  sensitive_corridor_m: 2000        # PLACEHOLDER: only sensitive sites near the trip become areas
+
+fallback:
+  red_multiplier: 0.02       # civilian: used only if no route avoids red
+
+edge_cases:
+  origin_exit_multiplier: 0.05      # start inside red: leave by the shortest way
+  destination_adjust_max_m: 500     # destination inside red: nearest point outside red within this
+  destination_adjust_step_m: 25     # PLACEHOLDER
+  destination_adjust_max_candidates: 12   # PLACEHOLDER
+
+exposure:                    # relative index, NOT a dose
+  weights: { red: 10, orange: 3, yellow: 1, none: 0 }
+  leak_tolerance_m: 5
+  leak_retry_buffer_m: 10           # PLACEHOLDER
+
+fastest_comparison:
+  enabled: true
+  same_route_tolerance_m: 10        # PLACEHOLDER
+
+# ---- clearance trucks ---------------------------------------------------------------------
+clearance:
+  default_material_for_coordinate: storage   # pickup given as [lon, lat]: assume asbestos
+  exclude_sites_in_orange: false
+  require_full_capacity: false
+  max_alternatives: 2
+  include_residential: false
+  categories:                       # team decision; check against Ukrainian rules before real use
+    school:       { exclusion_m: 500, preferred_m: 1000 }
+    kindergarten: { exclusion_m: 500, preferred_m: 1000 }
+    hospital:     { exclusion_m: 500, preferred_m: 1000 }
+    care_home:    { exclusion_m: 500, preferred_m: 1000 }
+    playground:   { exclusion_m: 300, preferred_m: 500 }
+    clinic:       { exclusion_m: 300, preferred_m: 500 }
+    residential:  { exclusion_m: 300, preferred_m: 500 }
+  scoring:          # cost = duration*(1 + alpha*norm_exposure) + beta*km_near_sensitive - gamma*distance_bonus
+    alpha: 1.0                      # PLACEHOLDER
+    beta_s_per_km: 300              # PLACEHOLDER
+    gamma_s: 120                    # PLACEHOLDER
+
+sensitive_sites:
+  dedupe_distance_m: 30
+  osm_tags:
+    school: ["amenity=school"]
+    kindergarten: ["amenity=kindergarten", "amenity=childcare"]
+    hospital: ["amenity=hospital"]
+    clinic: ["amenity=clinic"]
+    care_home: ["social_facility=nursing_home", "amenity=nursing_home"]
+    playground: ["leisure=playground"]
+    residential: ["building=apartments", "building=residential", "building=house", "landuse=residential"]
+
+position:
+  low_trust_accuracy_m: 50          # PLACEHOLDER: GPS accuracy worse than this near a red edge -> no auto reroute
+
+mock:                        # test data only; radii are made up
+  zones:
+    red_buffer_m: { destroyed: 30, severe: 30, moderate: 15, minor: null }
+    orange_buffer_m: 100
+    yellow_buffer_m: 200
+    valid_hours: 3

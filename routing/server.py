@@ -159,6 +159,13 @@ def make_handler(cfg: Config):
         def __init__(self, *a, **kw):
             super().__init__(*a, directory=root, **kw)
 
+        def end_headers(self):
+            # Page and data files: the browser must ask again on every load (new zones, new page
+            # version show up after a normal reload). API answers already send no-store.
+            if not self.path.startswith("/api/"):
+                self.send_header("Cache-Control", "no-cache")
+            super().end_headers()
+
         def log_message(self, fmt, *args):   # quieter: one line per API call only
             if self.path.startswith("/api/"):
                 sys.stderr.write(f"{self.address_string()} {fmt % args}\n")

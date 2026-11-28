@@ -22,8 +22,11 @@ Aufruf:  python terrashield_multiday_3d_v2.py [Stunden] [wetter.csv|demo] [gebae
   Im TerraShield-Repo (vom Repo-Ordner aus):
     python scripts/terrashield_multiday_3d_v2.py 96 demo
     python scripts/terrashield_multiday_3d_v2.py 96 data/wetter.csv
-  Standard-Gebaeudedatei: layers/terrashield_buildings.geojson
-  Ausgabe: layers/wind/multiday_maps.png, layers/wind/multiday_timeseries.png (oder $TS_OUT)
+    python scripts/terrashield_multiday_3d_v2.py 72 data/wetter.csv - all   (ganzes Gebiet, alle Gebaeude)
+  Standard-Gebaeudedatei: layers/terrashield_buildings.geojson ("-" = Standard)
+  Gebiet: Standard = die 20 Gebaeude in AREA_IDS; "all" = alle Gebaeude der Datei (laenger)
+  Ausgabe: layers/wind/ (oder $TS_OUT): multiday_maps.png, multiday_timeseries.png,
+           wind_zones.geojson (Tageswerte + Ampel je Gebaeude), wind_frames.json (Animation)
 
 ANNAHMEN (keine Messwerte, NICHT validiert; Ergebnis = relative Warnzone). Asbest zerfaellt
 nicht; der Rueckgang des Bestands steht fuer Bindung/Abtrag/Raeumung.
@@ -89,6 +92,14 @@ AREA_IDS = ["w89677360", "w89677501", "w89678246", "w89678262", "w89678273", "w8
             "w958819720", "w1021765785"]
 SITE_LABEL = {"school": "Schule", "kindergarten": "Kita", "hospital": "Klinik"}
 
+# TerraShield-Repo: nur Ausgabe fuer die Webkarte (Animation, Ampel je Gebaeude); Physik unveraendert
+FRAME_PARTICLES = 1000              # Partikel-Stichprobe je Stunde fuer die Animation
+
+# TerraShield-Repo: optionales Demo-Szenario (hypothetisch): nur EIN Gebaeude ist Quelle, Freisetzung x Faktor.
+# Ohne TS_SCENARIO bleibt alles wie im Originalmodell.
+SCEN_ID = os.environ.get("TS_SCENARIO") or None
+SCEN_FACTOR = float(os.environ.get("TS_SCENARIO_FACTOR", "10"))
+
 
 # ---------------------------------------------------------------- Gebaeude aus GeoJSON
 def load_area(path, ids=AREA_IDS):
@@ -98,6 +109,8 @@ def load_area(path, ids=AREA_IDS):
     floor_h = par.get("floor_height_m", 3.0)
     share = par.get("damage_share", {"destroyed": 1.0, "severe": 0.6, "moderate": 0.25, "minor": 0.05, "none": 0.0})
     feats = {f["properties"]["id"]: f for f in d["features"] if "id" in f["properties"]}
+    if ids == "all":                                    # TerraShield-Repo: ganzes Gebiet (alle Gebaeude der Datei)
+        ids = list(feats)
     sel = [feats[i] for i in ids]
     lon0 = np.mean([f["properties"]["lon"] for f in sel]); lat0 = np.mean([f["properties"]["lat"] for f in sel])
     kx, ky = 111320 * np.cos(np.radians(lat0)), 110540.0
@@ -119,13 +132,20 @@ def load_area(path, ids=AREA_IDS):
         b["source"] = p["debris_t"] > 0 and fa > 0
         b["Q_pass"] = b["A_damaged"] * RATE_PASS / 3600.0 * fa if b["source"] else 0.0
         b["Q_work"] = Q_WORK_SITE * fa if b["source"] else 0.0
+        if SCEN_ID:                                         # TerraShield-Repo: Demo-Szenario
+            if p["id"] == SCEN_ID:
+                b["Q_pass"] *= SCEN_FACTOR; b["Q_work"] *= SCEN_FACTOR
+            else:
+                b["source"] = False; b["Q_pass"] = b["Q_work"] = 0.0
         buildings.append(b)
+    if SCEN_ID and SCEN_ID not in ids:
+        sys.exit(f"TS_SCENARIO={SCEN_ID} ist nicht im gewaehlten Gebiet.")
     sites = []
     for f in d["features"]:
         if "site" in f["properties"]:
             x, y = to_xy(*f["geometry"]["coordinates"])
             sites.append(dict(kind=f["properties"]["site"], name=f["properties"]["name"], x=float(x), y=float(y)))
-    return dict(buildings=buildings, sites=sites, lon0=lon0, lat0=lat0)
+    return dict(buildings=buildings, sites=sites, lon0=lon0, lat0=lat0, ids=list(ids))
 
 
 def short_name(s):
@@ -332,6 +352,8 @@ def run(hours, weather, area, seed=1, log=True):
     distf = (distance_transform_edt(~mask) * RES).ravel()  # Abstand zum naechsten Gebaeude (m)
     cxf, cyf = X.ravel(), Y.ravel()
     rng = np.random.default_rng(seed)
+    rng_frames = np.random.default_rng(seed + 1000)    # TerraShield-Repo: eigener Generator, aendert rng nicht
+    frames_c, frames_p = [], []                        # TerraShield-Repo: Stundenbilder fuer die Animation
     xmin, xmax, ymin, ymax = xs[0] - RES / 2, xs[-1] + RES / 2, ys[0] - RES / 2, ys[-1] + RES / 2
 
     def flat(px, py):
@@ -507,6 +529,10 @@ def run(hours, weather, area, seed=1, log=True):
                 hourly[name].append(rec_sum[name] / max(nsnap, 1)); rec_sum[name] = 0.0
             q_hour.append(q_now); inv_hour.append(dep.sum() * RES ** 2); m_hour.append(M)
             pg_hour.append(met["pg"]); h_hour.append(met["h"]); us_hour.append(met["ustar"])
+            # TerraShield-Repo: Stundenbild (Konzentration Atemschicht + Partikel-Stichprobe), nur Ausgabe
+            frames_c.append((acc / max(nsnap, 1) * scale).reshape(ny, nx).astype(np.float32))
+            sel = pos if len(pos) <= FRAME_PARTICLES else pos[rng_frames.choice(len(pos), FRAME_PARTICLES, replace=False)]
+            frames_p.append(sel.astype(np.float32).copy())
             res_hour.append(res_acc / 3600.0); res_acc = 0.0; acc[:] = 0; nsnap = 0
             if (h + 1) % 24 == 0 or h + 1 == hours:
                 day_dep.append(dep.copy().reshape(ny, nx)); day_bud.append(dict(bud, inv=dep.sum() * RES ** 2))
@@ -517,7 +543,8 @@ def run(hours, weather, area, seed=1, log=True):
     return dict(X=X, Y=Y, mask=mask, h_map=h_map, buildings=bl, receptors=receptors, work=work, dep=day_dep,
                 bud=day_bud, hourly={k: np.array(v) for k, v in hourly.items()}, q=np.array(q_hour),
                 inv=np.array(inv_hour), M=np.array(m_hour), res=np.array(res_hour), pg=np.array(pg_hour),
-                hmix=np.array(h_hour), ustar=np.array(us_hour), runtime_s=time.time() - t0, n_final=len(pos))
+                hmix=np.array(h_hour), ustar=np.array(us_hour), runtime_s=time.time() - t0, n_final=len(pos),
+                frames_c=frames_c, frames_p=frames_p)
 
 
 # ---------------------------------------------------------------- Auswertung
@@ -610,13 +637,110 @@ def plot(res, W, hours, tag=""):
     fig.savefig(f"{OUT}/multiday_timeseries{tag}.png", dpi=110, bbox_inches="tight"); plt.close(fig)
 
 
+def export_zones(res, area, W, path, cell=20.0):
+    """TerraShield-Repo: Rasterwerte fuer die Webkarte als GeoJSON (lon/lat).
+
+    Je Zelle (cell x cell m, ohne Gebaeudezellen) und Tag: Luftkonzentration im Mittel 8-16 Uhr
+    (f/cc, geglaettet wie in plot()) und Ablagerungsbestand am Tagesende (Fasern/m2), jeweils
+    der hoechste Wert in der Zelle (vorsichtig). Physik unveraendert; nur Ausgabe.
+    """
+    X, Y, mask = res["X"], res["Y"], res["mask"]
+    lon0, lat0 = area["lon0"], area["lat0"]
+    kx, ky = 111320 * np.cos(np.radians(lat0)), 110540.0          # wie in load_area()
+    to_ll = lambda x, y: [round(lon0 + float(x) / kx, 6), round(lat0 + float(y) / ky, 6)]
+    k = max(1, int(round(cell / RES)))
+    ny, nx = mask.shape
+    smooth = lambda g: np.where(mask, np.nan, gaussian_filter(np.nan_to_num(g), 2))   # wie in plot()
+    air = [smooth(w) for w in res["work"]]
+    dep = [smooth(d) for d in res["dep"]]
+    sig = lambda v: float(f"{v:.3g}")
+
+    # Zellen (gleiche Reihenfolge in wind_zones.geojson und wind_frames.json)
+    cells = []
+    for iy in range(0, ny - k + 1, k):
+        for ix in range(0, nx - k + 1, k):
+            blk = (slice(iy, iy + k), slice(ix, ix + k))
+            if mask[blk].mean() > 0.5:
+                continue
+            x0, y0 = X[iy, ix] - RES / 2, Y[iy, ix] - RES / 2
+            ring = [(x0, y0), (x0 + cell, y0), (x0 + cell, y0 + cell), (x0, y0 + cell), (x0, y0)]
+            cells.append((blk, [[to_ll(x, y) for x, y in ring]]))
+    feats = []
+    for blk, coords in cells:
+        props = {}
+        for d in range(len(air)):
+            props[f"air_d{d + 1}"] = sig(np.nanmax(air[d][blk]))
+            props[f"dep_d{d + 1}"] = sig(np.nanmax(dep[d][blk])) if d < len(dep) else None
+        feats.append({"type": "Feature", "properties": props, "geometry": {"type": "Polygon", "coordinates": coords}})
+
+    # Ampel je beschaedigtem Gebaeude: hoechster Luftwert im Ring von R_MECH (30 m) um das Gebaeude
+    ring_px = max(1, int(R_MECH / RES))
+    bstat = []
+    for b in res["buildings"]:
+        if b["damage"] == "none":
+            continue
+        m = shapely.contains_xy(b["poly"], X, Y)
+        if not m.any():
+            c = b["poly"].representative_point()
+            m[np.argmin(abs(Y[:, 0] - c.y)), np.argmin(abs(X[0] - c.x))] = True
+        ring = binary_dilation(m, iterations=ring_px) & ~mask
+        c = b["poly"].centroid
+        bstat.append(dict(id=b["id"], name=b["name"], damage=b["damage"], asbestos=b["asbestos"], source=bool(b["source"]),
+                          lonlat=to_ll(c.x, c.y), air_ring=[sig(np.nanmax(a[ring])) for a in air]))
+
+    t0 = np.datetime64(int(W["t0"]), "s") + np.timedelta64(2, "h")   # Ortszeit Kharkiv (UTC+2)
+    days = [str((t0 + np.timedelta64(d, "D")).astype("datetime64[D]")) for d in range(len(air))]
+    meta = {"title": "TerraShield wind model: asbestos fibre warning zones",
+            "model": "scripts/terrashield_multiday_3d_v2.py", "days": days, "cell_m": cell,
+            "air": "mean concentration 8-16 h in the breathing layer (0-4 m), f/cc, highest value in the cell",
+            "dep": "deposited fibres at the end of the day, fibres/m2, highest value in the cell",
+            "thresholds_f_per_cc": {"0.01": "EU/Korea", "0.1": "OSHA 8 h"},
+            "work_hours": list(WORK), "no_work_days": list(NO_WORK_DAYS), "area_ids": area["ids"],
+            "source_buildings": [b["id"] for b in res["buildings"] if b["source"]],
+            "building_ring_m": R_MECH,
+            "buildings": bstat,
+            "scenario": ({"building_id": SCEN_ID, "emission_factor": SCEN_FACTOR,
+                          "description": "Hypothetical demo: only this building releases fibres, emission x factor"}
+                         if SCEN_ID else None),
+            "receptors": [dict(name=n, lonlat=to_ll(x, y),
+                               day_mean_8_16=[sig(np.mean(v[d * 24 + WORK[0]:d * 24 + WORK[1]]))
+                                              if len(v[d * 24 + WORK[0]:d * 24 + WORK[1]]) else None for d in range(len(air))],
+                               day_max_hour=[sig(np.max(v[d * 24:(d + 1) * 24])) if len(v[d * 24:(d + 1) * 24]) else None
+                                             for d in range(len(air))])
+                          for n, (x, y) in res["receptors"].items() for v in [res["hourly"][n]]],
+            "disclaimer": "Assumptions, not measurements; NOT validated. Relative warning zone only."}
+    with open(path, "w", encoding="utf-8") as fh:
+        json.dump({"type": "FeatureCollection", "metadata": meta, "features": feats}, fh, ensure_ascii=False)
+    print(f"Webkarte: {len(feats)} Zellen ({cell:.0f} m), {len(bstat)} Gebaeude-Ampeln -> {path}")
+
+    # Animation: je Stunde Zellwerte (Atemschicht, f/cc) + Partikel-Stichprobe [lon, lat, z]
+    frames = []
+    for h, (fc, fp) in enumerate(zip(res["frames_c"], res["frames_p"])):
+        g = smooth(fc)
+        kk = min(h * 6, len(W["ws"]) - 1)                           # Wetter zu Stundenbeginn (10-min-Raster)
+        frames.append(dict(h=h, ws=round(float(W["ws"][kk]), 1), wd=round(float(W["wd"][kk])),
+                           rain=round(float(W["rain"][kk]), 1),
+                           c=[sig(np.nanmax(g[blk])) for blk, _ in cells],
+                           p=[to_ll(x, y) + [round(float(z), 1)] for x, y, z in fp]))
+    fpath = os.path.join(os.path.dirname(path), "wind_frames.json")
+    with open(fpath, "w", encoding="utf-8") as fh:
+        json.dump(dict(start_local=str(t0), hours=len(frames), cell_order="same as wind_zones.geojson features",
+                       c_unit="f/cc, hourly mean in the breathing layer (0-4 m)", p="sample of particles [lon, lat, z_m]",
+                       z_sample_m=Z_SAMPLE, frames=frames,
+                       receptors=[dict(name=n, hourly=[sig(v) for v in res["hourly"][n]]) for n in res["receptors"]]),
+                  fh, separators=(",", ":"))
+    print(f"Animation: {len(frames)} Stunden -> {fpath}")
+
+
 if __name__ == "__main__":
     hours = int(sys.argv[1]) if len(sys.argv) > 1 else 96
     wsrc = sys.argv[2] if len(sys.argv) > 2 else "demo"
-    gj = sys.argv[3] if len(sys.argv) > 3 else DEFAULT_GEOJSON   # TerraShield-Repo: layers/
+    gj = sys.argv[3] if len(sys.argv) > 3 and sys.argv[3] != "-" else DEFAULT_GEOJSON   # TerraShield-Repo: layers/
+    scope = sys.argv[4] if len(sys.argv) > 4 else "area20"     # TerraShield-Repo: "all" = alle Gebaeude der Datei
     W = demo_weather(int(np.ceil(hours / 24)) + 1) if wsrc == "demo" else load_weather_csv(wsrc)
-    area = load_area(gj)
+    area = load_area(gj, "all") if scope == "all" else load_area(gj)
     print(f"Simuliere {hours} h (Zeitschritt {DT:.0f} s, {len(area['buildings'])} Gebaeude, Wetter: {wsrc}) ...")
     res = run(hours, W, area)
     summarize(res, hours); plot(res, W, hours)
+    export_zones(res, area, W, os.path.join(OUT, "wind_zones.geojson"))   # TerraShield-Repo: fuer index.html
     print(f"Laufzeit {res['runtime_s']:.0f} s. Gespeichert in {OUT}: multiday_maps.png, multiday_timeseries.png")

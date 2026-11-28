@@ -35,7 +35,8 @@ TerraShield/
 | `scripts/add_eth_damage.py` | Adds ETH Zurich damage estimates to the building layer (schema 1.1) |
 | `scripts/damage_eth.py` | Inspects the ETH parquet file (and can cut out an area) |
 | `scripts/terrashield_multiday_3d_v2.py` | Wind model: 3D particle simulation of asbestos fibre spread from damaged buildings over several days |
-| `scripts/fetch_openweather.py` | Downloads hourly weather from OpenWeather as input for the wind model |
+| `scripts/fetch_openmeteo.py` | Downloads hourly past weather from Open-Meteo (free, no API key) as input for the wind model |
+| `scripts/fetch_openweather.py` | Alternative: downloads hourly weather from OpenWeather (needs an API key) |
 | `layers/wind/` | Wind model results (maps and time series as PNG) |
 
 ## Setup
@@ -97,15 +98,46 @@ stability, rain wash-out, deposition, re-suspension and working hours (8–16 h)
 # With built-in demo weather (no download needed), 96 hours
 python scripts/terrashield_multiday_3d_v2.py 96 demo
 
-# With real weather: first download it (needs an OpenWeather API key, never commit it)
+# With real past weather from Open-Meteo (no API key): one continuous 72 h run, so particles
+# in the air and fibres on the ground carry over from one day to the next.
+# Dates: 24-26 Nov 2023 = start of the latest ETH damage period (2023-11-24).
+python scripts/fetch_openmeteo.py 2023-11-24 3 data/wetter_2023-11-24_3d.csv
+python scripts/terrashield_multiday_3d_v2.py 72 data/wetter_2023-11-24_3d.csv - all
+# "all" = whole area (all 361 buildings, all 35 damaged asbestos buildings as sources, ~1 h);
+# without it the model uses its 20-building test area (AREA_IDS, ~10 min)
+
+# Alternative: OpenWeather (needs an API key, never commit it)
 $env:OWM_API_KEY = "<your key>"
 python scripts/fetch_openweather.py 2026-11-23T00:00 96 data/wetter.csv
-python scripts/terrashield_multiday_3d_v2.py 96 data/wetter.csv
 ```
 
-Output: `layers/wind/multiday_maps.png` and `layers/wind/multiday_timeseries.png`, plus a
-summary table in the terminal. A 2-hour test takes about 20 s; longer runs with working hours
+Output in `layers/wind/` (or in the folder set with `TS_OUT`), plus a summary table in the terminal:
+`multiday_maps.png`, `multiday_timeseries.png`, `wind_zones.geojson` (daily values per 20 m cell and a
+traffic light per damaged building, 30 m ring) and `wind_frames.json` (hourly frames for the animation). A 2-hour test takes about 20 s; longer runs with working hours
 take much longer, because more particles are released. Comments and output are in German.
+
+## Web map
+
+`index.html` is a simple web map that reads `layers/terrashield_buildings.geojson` and
+`layers/wind/wind_zones.geojson`. View it locally with a small web server (opening the file
+directly does not work, the browser blocks loading the data):
+
+```powershell
+python -m http.server 8000      # then open http://localhost:8000
+```
+
+- **Civilian tab**
+  - *Damage*: every damaged building as a blue point (filled = asbestos likely/possible,
+    ring = no asbestos expected), filters, list sorted by debris.
+  - *Help here*: a traffic light per damaged asbestos building and day, from the wind model
+    (highest air value within 30 m during 8–16 h): green below 0.01 f/cc (volunteers can sign up for
+    outdoor help around the building), orange 0.01–0.1, red above 0.1. Shows the next green day.  - *Report*: report damage at a place (map or GPS), with description and optional photo.
+    Photos are shrunk and re-encoded, which removes their location metadata.
+- **Authorities tab**: coming soon (Galileo positioning by our team); shows a preview of the
+  reports and sign-ups.
+
+Demo only: sign-ups and reports are stored in the visitor's browser (localStorage), nothing
+is sent anywhere. A real version needs a backend that sends reports only to the authorities.
 
 ## Data sources and licences
 
@@ -114,6 +146,7 @@ take much longer, because more particles are released. Comments and output are i
 | **ETH Zurich** – Dietrich et al. (2025), *Communications Earth & Environment*, [doi:10.1038/s43247-025-02183-7](https://doi.org/10.1038/s43247-025-02183-7). Data: [Zenodo 15088349](https://zenodo.org/records/15088349). Code: [github.com/prs-eth/ukraine-damage-mapping-tool](https://github.com/prs-eth/ukraine-damage-mapping-tool) | Building damage estimates | Data: CC BY 4.0. Code: MIT |
 | **OpenStreetMap** | Building footprints and attributes | ODbL – © OpenStreetMap contributors |
 | **UNITAR-UNOSAT** – Kharkiv damage assessment, 2022-04-24 | Building damage classes | Check UNOSAT terms before redistribution |
+| **Open-Meteo** – Historical Weather API | Hourly wind, rain and clouds for the wind model (24–26 Nov 2023) | CC BY 4.0 – Weather data by [Open-Meteo.com](https://open-meteo.com) |
 | **OpenWeather** – One Call API 3.0 (timemachine) | Hourly wind, rain and clouds for the wind model | Check OpenWeather terms; weather files stay in `data/` |
 | **Copernicus GHSL** – GHS-AGE and GHS-BUILT-H | Building age and height (asbestos likelihood, debris volume) | CC BY 4.0 – © European Union, European Commission Joint Research Centre (JRC) |
 

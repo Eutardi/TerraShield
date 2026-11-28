@@ -1,5 +1,5 @@
-"""python -m terrashield_routing setup [--force]     create missing data (roads, sensitive sites, mock data)
-python -m terrashield_routing serve [--port 8000]  web app (index.html) + routing API on localhost"""
+"""python -m routing setup [--force]     create missing data (roads, sensitive sites, mock data)
+python -m routing serve [--port 8000]  web app (index.html) + routing API on localhost"""
 
 import sys
 

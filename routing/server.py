@@ -1,8 +1,8 @@
 """Local web server for the TerraShield web app (index.html) with a JSON routing API.
 
-    python -m terrashield_routing serve            # http://localhost:8000 (only this computer)
-    python -m terrashield_routing serve --port 8080
-    HOST=0.0.0.0 PORT=10000 python -m terrashield_routing serve   # hosted (e.g. Render, see render.yaml)
+    python -m routing serve            # http://localhost:8000 (only this computer)
+    python -m routing serve --port 8080
+    HOST=0.0.0.0 PORT=10000 python -m routing serve   # reachable from other computers
 
 Serves the web app (index.html + layers/) from the repo root, like `python -m http.server`, plus:
 
@@ -171,7 +171,7 @@ def make_handler(cfg: Config):
 def serve(port: int = 8000, host: str = "127.0.0.1", cfg: Config | None = None) -> None:
     cfg = cfg or get_config()
     if not cfg.path("roads").exists():
-        print("Road network missing: run `python -m terrashield_routing setup` first "
+        print("Road network missing: run `python -m routing setup` first "
               "(the web app works, but routes will fail until then).")
     else:
         try:   # load the road graph now, so the first visitor does not wait
@@ -179,7 +179,15 @@ def serve(port: int = 8000, host: str = "127.0.0.1", cfg: Config | None = None) 
             print(f"road network loaded (OSM {info.get('osm_timestamp')}, bbox {info.get('bbox')})")
         except Exception as exc:
             print(f"road network could not be loaded: {exc}")
-    httpd = ThreadingHTTPServer((host, port), make_handler(cfg))
+    try:
+        httpd = ThreadingHTTPServer((host, port), make_handler(cfg))
+    except OSError as exc:
+        if exc.errno in (48, 98):   # address already in use (macOS 48, Linux 98)
+            sys.exit(f"Port {port} is already in use – another server is still running "
+                     f"(e.g. `python -m http.server` or an older `serve` in another terminal).\n"
+                     f"Stop it with Ctrl+C in that terminal, or start on another port: "
+                     f"python -m routing serve --port {port + 1}")
+        raise
     shown = "localhost" if host in ("127.0.0.1", "localhost") else host
     print(f"TerraShield web app: http://{shown}:{port}   (serving {Path(cfg.base_dir)}; Ctrl+C to stop)", flush=True)
     try:
@@ -191,8 +199,8 @@ def serve(port: int = 8000, host: str = "127.0.0.1", cfg: Config | None = None) 
 
 
 def main(argv: list[str]) -> None:
-    """--port / --host, or the environment variables PORT / HOST (set by hosts such as Render).
-    Default: 127.0.0.1:8000 (only this computer). A host needs HOST=0.0.0.0."""
+    """--port / --host, or the environment variables PORT / HOST.
+    Default: 127.0.0.1:8000 (only this computer). HOST=0.0.0.0 makes it reachable from other computers."""
     port = int(argv[argv.index("--port") + 1]) if "--port" in argv else int(os.environ.get("PORT", 8000))
     host = argv[argv.index("--host") + 1] if "--host" in argv else os.environ.get("HOST", "127.0.0.1")
     serve(port, host)

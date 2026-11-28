@@ -30,7 +30,7 @@ paths:
 routing_area:
   # Prototype: Pivnichna Saltivka 1-5 (scripts/build_buildings.py BBOX 36.3482, 50.0316, 36.3706, 50.0424)
   # + about 2.5 km on each side for detours and storage sites. Points outside -> POINT_OUT_OF_AREA.
-  # Changing it: run `python -m terrashield_routing setup --force` to download roads + sites again.
+  # Changing it: run `python -m routing setup --force` to download roads + sites again.
   bbox: [36.31, 50.005, 36.41, 50.07]   # lon_min, lat_min, lon_max, lat_max (~7 x 7 km)
 
 routing:

@@ -93,7 +93,7 @@ def wind_cells_to_zones(fc: dict, cfg: Config) -> dict:
                   f"({meta.get('cell_m')} m cells, {prefix}N f/cc); levels: {th}",
         "is_mock": bool(meta.get("is_mock", scenario is not None)),   # hypothetical scenario = test data
         "bbox": [round(v, 6) for v in bounds] if bounds else None,
-        "converted_from": "part C wind_zones.geojson (terrashield_routing.wind_cells)",
+        "converted_from": "part C wind_zones.geojson (routing.wind_cells)",
         "scenario": scenario,
         "days_local": days,
         "note": meta.get("disclaimer"),

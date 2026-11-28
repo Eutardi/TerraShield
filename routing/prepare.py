@@ -1,9 +1,9 @@
 """One-call data preparation: roads, sensitive sites, mock data.
 
-    from terrashield_routing import setup
+    from routing import setup
     setup()                       # only what is missing
     setup(roads=True)             # force a fresh road download
-or  python -m terrashield_routing setup
+or  python -m routing setup
 """
 
 from __future__ import annotations

@@ -57,7 +57,7 @@ def make_mock_zones(out_path: str | Path | None = None, *, wind_deg: float | Non
             "schema_version": "1.0",
             "model_run_id": f"mock-{now.strftime('%Y%m%dT%H%M%SZ')}",
             "generated": now.isoformat().replace("+00:00", "Z"),
-            "source": "terrashield_routing.mock (NOT the particle model)",
+            "source": "routing.mock (NOT the particle model)",
             "is_mock": True,
             "note": ("MOCK zones for testing only. Radii are made up: red = footprint + "
                      f"{mc['red_buffer_m']} m by damage, orange {mc['orange_buffer_m']} m, "
@@ -75,7 +75,7 @@ def make_mock_zones(out_path: str | Path | None = None, *, wind_deg: float | Non
 # (routing.yaml -> routing_area, around Pivnichna Saltivka), NOT real sites.
 # One is placed deliberately ~200 m from a school in the study area so exclusion can be tested.
 _MOCK_SITES = [
-    ("mock-se", "MOCK storage south-east", [36.3950, 50.0120], ["storage"], 60000, 45000),
+    ("mock-se", "MOCK storage south-east", [36.4010, 50.0155], ["storage"], 60000, 45000),
     ("mock-sw", "MOCK storage south-west", [36.3220, 50.0150], ["storage", "recycling"], 40000, 2000),
     ("mock-n", "MOCK storage north", [36.3450, 50.0620], ["storage"], None, None),
     ("mock-e", "MOCK recycling east", [36.3980, 50.0300], ["recycling"], 80000, 80000),
@@ -96,7 +96,7 @@ def make_mock_sites(out_path: str | Path | None = None, cfg: Config | None = Non
     fc = {"type": "FeatureCollection",
           "metadata": {"schema_version": "1.0",
                        "generated": datetime.now(UTC).replace(microsecond=0).isoformat().replace("+00:00", "Z"),
-                       "source": "terrashield_routing.mock", "is_mock": True,
+                       "source": "routing.mock", "is_mock": True,
                        "note": "MOCK sites at arbitrary locations, for testing only."},
           "features": feats}
     _write(fc, out_path or cfg.path("clearance_sites_mock"))

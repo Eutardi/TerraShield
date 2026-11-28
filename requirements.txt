@@ -6,7 +6,7 @@ numpy
 scipy
 matplotlib
 shapely
-# routing (terrashield_routing)
+# routing (routing/ package)
 pyproj
 httpx
 pyyaml

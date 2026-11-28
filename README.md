@@ -24,7 +24,7 @@ TerraShield/
 ├── data/        raw inputs – NOT in Git (big files, licences)
 ├── layers/      small results the app reads – in Git
 ├── scripts/     one script per step: reads data/, writes layers/
-└── terrashield_routing/   routing around the danger zones (Python package + local web server)
+└── routing/   routing around the danger zones (Python package + local web server)
 ```
 
 | Path | What it is |
@@ -39,7 +39,7 @@ TerraShield/
 | `scripts/fetch_openmeteo.py` | Downloads hourly past weather from Open-Meteo (free, no API key) as input for the wind model |
 | `scripts/fetch_openweather.py` | Alternative: downloads hourly weather from OpenWeather (needs an API key) |
 | `layers/wind/` | Wind model results (maps and time series as PNG) |
-| `terrashield_routing/` | Routes for civilians and clearance trucks around the wind model's zones; settings in `routing.yaml` |
+| `routing/` | Routes for civilians and clearance trucks around the wind model's zones; settings in `routing.yaml` |
 
 ## Setup
 
@@ -128,7 +128,7 @@ directly does not work, the browser blocks loading the data):
 python -m http.server 8000      # then open http://localhost:8000
 ```
 
-For routing, start `python -m terrashield_routing serve` instead (same address, see [Routing](#routing)).
+For routing, start `python -m routing serve` instead (same address, see [Routing](#routing)).
 
 - **Civilian tab** (no tonnages – those are for planners)
   - *Help here* (start page): buildings with minor or moderate damage, each with a status ring from
@@ -139,7 +139,12 @@ For routing, start `python -m terrashield_routing serve` instead (same address, 
   - *Report*: report damage at a place (map or GPS), with description and optional photo.
     Photos are shrunk and re-encoded, which removes their location metadata.
   - *My pass*: volunteer pass with XP (sign-up +10, help done +100, report +30), levels and badges.
-- **Authorities tab**: Galileo planning view coming soon; clearance estimate (tonnes, truck trips),
+  - *Route* (needs `python -m routing serve`): tap start and destination, foot / bike / car; the
+    blue route goes around the zones of the selected day, the grey dashed line is the fastest route
+    for comparison. Shows whether red is crossed, metres per zone and all warnings.
+- **Authorities tab**: Galileo planning view coming soon; *Clearance trucks* (needs `python -m routing serve`):
+  pick a damaged building, get the chosen storage site (test sites), excluded sites with reasons and the
+  truck route; clearance estimate (tonnes, truck trips),
   largest debris first, full damage overview with asbestos and damage filters, and a preview of
   civilian reports and sign-ups.
 
@@ -148,7 +153,7 @@ is sent anywhere. A real version needs a backend that sends reports only to the 
 
 ## Routing
 
-`terrashield_routing/` plans routes on OpenStreetMap roads around the wind model's zones. Plain
+`routing/` plans routes on OpenStreetMap roads around the wind model's zones. Plain
 Python, no API key, works offline. Prototype area: Pivnichna Saltivka plus about 2.5 km on each side
 (`routing.yaml` → `routing_area`, ~7 × 7 km); the roads and schools/hospitals for it are in
 `layers/routing/`.
@@ -159,8 +164,8 @@ Python, no API key, works offline. Prototype area: Pivnichna Saltivka plus about
   truck there. Trucks may cross red at a high cost.
 
 ```powershell
-python -m terrashield_routing serve            # web map + routing API, open http://localhost:8000
-python -m terrashield_routing setup --force    # only after changing routing_area: downloads roads + schools again
+python -m routing serve            # web map + routing API, open http://localhost:8000
+python -m routing setup --force    # only after changing routing_area: downloads roads + schools again
 ```
 
 `serve` replaces `python -m http.server`: it serves the web map and answers its routing requests
@@ -173,25 +178,13 @@ settings (penalties, distance rules, road speeds) are in `routing.yaml`; values 
 In Python, all points are `[lon, lat]`:
 
 ```python
-from terrashield_routing import plan_civilian_route, plan_clearance
+from routing import plan_civilian_route, plan_clearance
 r = plan_civilian_route([36.3440, 50.0400], [36.3740, 50.0400], "foot", zones="mock")
 r.recommended.status, r.recommended.crosses_red, [w.code for w in r.warnings]
 plan = plan_clearance("w89677381", zones="mock", sites="mock")    # sites="mock": no real storage sites yet
 ```
 
 Results never call a route "safe" (only "no modelled exposure") and say when test data is used.
-
-### Hosting on Render
-
-`render.yaml` describes the whole app (web map + routing) as one free Render web service.
-
-1. Sign in at [render.com](https://render.com) with GitHub.
-2. **New → Blueprint**, choose this repository, then **Apply**. Render installs the packages and starts
-   `python -m terrashield_routing serve`; after a few minutes the app runs at `https://terrashield-….onrender.com`.
-3. Every push to the branch in `render.yaml` deploys again.
-
-Free plan: the service sleeps after 15 minutes without visitors; the next visit takes about a minute.
-Open the link shortly before a demo.
 
 ## Data sources and licences
 

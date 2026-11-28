@@ -80,7 +80,10 @@ U10_MIN = 0.5
 
 # (7) Quellen
 Q_WORK_SITE = 1.5e7                 # Fasern/s je aktive Baustelle (= 0,1 f/cc * 3 m/s * 50 m2, fest)
-RATE_PASS = 1e7                     # passive Freisetzung, Fasern je m2 beschaedigter Flaeche und h
+# Passive Freisetzung, Fasern (> 5 um) je m2 beschaedigter Flaeche und h. Standard = Maximum der gemessenen
+# Spanne 1e6 - 1e8 f/(m2 h) fuer verwitterte/korrodierte Asbestzement-Daecher (Spurny 1989, Environ. Res. 48:100-116,
+# doi:10.1016/S0013-9351(89)80089-1). Vorsichtig gewaehlt; zerbrochenes Material kann mehr freisetzen. (vorher 1e7)
+RATE_PASS = 1e8
 ASB_FACTOR = {"high": 1.0, "medium": 0.5, "low": 0.0}
 WORK_ZMAX = 15.0                    # Arbeitsemission von 0 bis min(Hoehe, 15 m)
 K_MECH, R_MECH = 5e-5, 30.0         # mechanische Wiederaufwirbelung um aktive Baustellen (1/s, m)

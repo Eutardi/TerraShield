@@ -1,9 +1,16 @@
 {
   "description": "Demo scenario days for the web map (index.html). Each day is one 24 h wind model run with real Open-Meteo weather; scenario: Metrobudivnykiv 15 (w89737073) collapsed today, emission x10.",
-  "default": "2023-02-09",
+  "default": "2023-11-24",
   "days": [
-    { "date": "2023-02-09", "path": "layers/wind/2023-02-09/wind_zones.geojson", "note": "West wind 1.6–2.8 m/s – dust drifts to school No. 166" },
-    { "date": "2023-11-24", "path": "layers/wind/2023-11-24/wind_zones.geojson", "note": "South-west wind 4–8 m/s – dust blows past the school" },
-    { "date": "2023-11-25", "path": "layers/wind/2023-11-25/wind_zones.geojson", "note": "Light wind 1.5–4.4 m/s – dust stays near the buildings" }
+    {
+      "date": "2023-11-24",
+      "path": "layers/wind/2023-11-24/wind_zones.geojson",
+      "note": "South-west wind 4–8 m/s – dust blows past the school"
+    },
+    {
+      "date": "2023-11-25",
+      "path": "layers/wind/2023-11-25/wind_zones.geojson",
+      "note": "Light wind 1.5–4.4 m/s – dust stays near the buildings"
+    }
   ]
 }
